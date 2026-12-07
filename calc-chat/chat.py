@@ -12,6 +12,8 @@ except Exception:  # no know.py (or not enough memory for it): a little to get b
             "joke|@joke", "fact|@fact", "guess|@guess", "flip;coin|@coin", "roll;dice|@dice", "riddle|@riddle", "quiz|@quiz", "=ok;=cool;=nice|@ack", "more;tell me more|@more")
     COMPLIMENTS, RIDDLES, QUIZ, GAMES = ("You're great!",), ("What has keys but can't open locks?|piano",), ("What is 7 x 8?|56",), ("CHESS:play the CPU",)
     HELP = ("I can do maths (2(3+4)^2, 5 plus 3), solve x, convert units (5 km to mi), jokes and games.", "Put know.py next to me to teach me lots more!")
+try: from brain import search, babble  # brain.py: finds the best topic for a question, and guesses words to babble
+except Exception: search = babble = None
 def pick(L): return L[randint(0, len(L) - 1)]
 def say(*parts):  # print the text in lines of up to COLS characters, breaking between words
     for para in " ".join([str(p) for p in parts]).split("\n"):
@@ -21,7 +23,7 @@ def say(*parts):  # print the text in lines of up to COLS characters, breaking b
             if line and len(line) + 1 + len(w) > COLS: print(line); line = w
             else: line = line + " " + w if line else w
         print(line)
-S = {"name": "", "ans": 0, "likes": [], "notes": [], "mode": "", "secret": 0, "tries": 0, "q": "", "score": [0, 0], "more": "", "n": 0}
+S = {"name": "", "ans": 0, "likes": [], "notes": [], "mode": "", "secret": 0, "tries": 0, "q": "", "score": [0, 0], "more": "", "n": 0, "last": None}
 # ---- reading what was typed: slang, typos, plurals
 SUBS = {}  # (_ is a space)
 for p in ("u:you r:are ur:your im:i_am whats:what_is wats:what_is wat:what wot:what whos:who_is hows:how_is dont:do_not doesnt:does_not cant:can_not "
@@ -37,7 +39,7 @@ TK, V = [], {}  # TALK as (triggers, replies), a trigger: (whole message?, its w
 for t in TALK:
     a, r = t.split("|", 1); T = []
     for g in a.split(";"):
-        x = g[0] == "="; g = g.lstrip("="); T.append((x, g if x else " " + " ".join([stem(w) for w in g.split()]) + " ", len(g.split())))
+        x = g[0] == "="; g = g.lstrip("="); t = (x, g if x else " " + " ".join([stem(w) for w in g.split()]) + " ", len(g.split())); T += [] if t in T else [t]
         for w in g.split(): V[w] = 1
     TK.append((T, r.split("|")))
 for k in [e[1:e.index("=")].replace("/", " ") for e in KB] + [c.split(":")[0] for c in CAPS] + ["solve factor prime binary average median convert remember capital reverse times table letters about there their where which would could"
@@ -50,7 +52,7 @@ def close(a, b):  # one letter wrong, missing, extra or two swapped
     while i < len(b) and a[i] == b[i]: i += 1
     return a[i + 1:] == b[i + (len(a) == len(b)):] or len(a) == len(b) and a[i + 2:] == b[i + 2:] and a[i:i + 2] == b[i + 1:i + 2] + b[i:i + 1]
 def fix(w):
-    for v in [] if len(w) < 5 or w in V or not w.isalpha() else V:
+    for v in [] if len(w) < 5 or w in V or not w.isalpha() or [e for e in KB if " " + w in e or " " + w[:1].upper() + w[1:] in e] else V:  # (not a typo if know.py uses it)
         if close(w, v): return v
     return w
 def words(m):  # lower case, no punctuation, slang spelled out, typos fixed
@@ -61,8 +63,7 @@ def words(m):  # lower case, no punctuation, slang spelled out, typos fixed
 # ---- maths
 def fact(n): return 1 if n < 2 else int(n) * fact(int(n) - 1)
 def log10(x): return log(x) / log(10)
-FN = {"sqrt": sqrt, "sin": sin, "cos": cos, "tan": tan, "asin": asin, "acos": acos, "atan": atan, "log": log, "ln": log,
-      "log10": log10, "exp": exp, "abs": abs, "round": round, "floor": floor, "fact": fact, "pi": pi, "e": e}
+FN = {"sqrt": sqrt, "sin": sin, "cos": cos, "tan": tan, "asin": asin, "acos": acos, "atan": atan, "log": log, "ln": log, "log10": log10, "exp": exp, "abs": abs, "round": round, "floor": floor, "fact": fact, "pi": pi, "e": e}
 CONST = ("pi", "e", "ans", "x")
 def toks(s):  # split maths into numbers, names and symbols; None if something else is in it
     T, i = [], 0
@@ -149,7 +150,7 @@ def convert(m):  # 5 km to miles, 100 f in c, how many cm in a metre
         a, w = m.split(sep, 1); a, w, i = a.strip(), w.strip(), 0
         while i < len(a) and a[i] in "0123456789.- ": i += 1
         u = a[i:].strip()
-        if not isnum(a[:i]) or u not in U or w not in U: return None
+        if not isnum(a[:i].strip()) or u not in U or w not in U: return None
         v = float(a[:i])
         if U[u][0] != U[w][0]: return "I can't turn %s into %s: they measure different things." % (u, w)
         if U[u][0] == "temp":
@@ -173,7 +174,7 @@ def tools(r, w):  # maths and the other things worked out rather than looked up;
     if (w[0] in ("average", "mean", "median", "sum") or "average of" in T or "mean of" in T) and len(v) > 1:
         v.sort(); k = len(v) // 2; S["ans"] = sum(v) if "sum" in w else (v[k] + v[-k - 1]) / 2 if "median" in w else sum(v) / len(v)
         return "%s = %s" % ("Sum" if "sum" in w else "Median" if "median" in w else "Mean", num(S["ans"]))
-    if "percent" in w and " of " in T and len(n) > 1 and "what" in w: return "%s%%" % num(100.0 * n[0] / n[1]) if n[1] else "Can't divide by zero!"
+    if "what percent" in T and " of " in T and len(n) > 1: return "%s%%" % num(100.0 * n[0] / n[1]) if n[1] else "Can't divide by zero!"
     if "random number" in T or "pick a number" in T: a, b = (n + [1, 100])[:2] if len(n) != 1 else (1, n[0]); return "%d!" % randint(min(a, b), max(a, b))
     if w[0] == "reverse" and len(w) > 1: s = " ".join(w[1:]); return "".join([s[i] for i in range(len(s) - 1, -1, -1)])
     if "how many letters" in T and " in " in T: return "%d letters." % len(T.split(" in ", 1)[1].replace(" ", ""))
@@ -193,12 +194,11 @@ def look(t):  # the KB entry for topic t, if there is one
         for e in KB:
             if "/" + k + "/" in e[:e.index("=")]: return e
 def answer(e):  # say an entry and keep its "more" part for later
-    a = e[e.index("=") + 1:].split("~"); S["more"] = a[1] if len(a) > 1 else ""
+    a = e[e.index("=") + 1:].split("~"); S["more"], S["last"] = a[1] if len(a) > 1 else "", e
     return a[0] + (" (Say more for more.)" if len(a) > 1 else "")
 ASK = ("what is a", "what is an", "what is the", "what is", "what are", "what was", "what were", "who is", "who was", "who were", "tell me about the",
        "tell me about", "tell me more about", "talk about", "define", "explain", "describe", "what do you know about", "do you know about", "do you know",
        "facts about", "info on", "information on", "what does", "meaning of", "how does", "how do", "where is", "when was", "when did", "what about")
-NOKW = "mean mode range power log code bug memory even odd factor factors multiple function variable equation light heat love life cell bit area volume angle".split()
 def topic(w):  # what a question like "what is gravity" or "tell me about the moon" is about
     T = " ".join(w)
     for a in [a for a in ASK if T.startswith(a + " ")][:1]:
@@ -208,8 +208,7 @@ def topic(w):  # what a question like "what is gravity" or "tell me about the mo
         return " ".join(t)
     return ""
 # ---- chat
-REFLECT = {"i": "you", "me": "you", "my": "your", "am": "are", "mine": "yours", "myself": "yourself", "you": "I", "your": "my", "yours": "mine",
-           "are": "am", "yourself": "myself", "was": "were"}
+REFLECT = {"i": "you", "me": "you", "my": "your", "am": "are", "mine": "yours", "myself": "yourself", "you": "I", "your": "my", "yours": "mine", "are": "am", "yourself": "myself", "was": "were"}
 def reflect(w): return " ".join([REFLECT.get(x, x) for x in w])
 def cap(s): return s[:1].upper() + s[1:]
 def talk(w):  # the best matching TALK entry and its score
@@ -222,7 +221,7 @@ def act(r):  # carry out a TALK reply
     nm, a = (", " + cap(S["name"])) if S["name"] else "", r[1:]
     if r[0] != "@": return r.replace("{n}", nm)
     if a == "bye": return None
-    if a == "whoami": return "I'm Calc Chat, a tiny offline helper for this calculator: a few hundred lines of Python rules, not an AI model. I'm not Claude or any other AI assistant."
+    if a == "whoami": return "I'm Calc Chat, a tiny offline helper for this calculator: a few hundred lines of Python rules and a tiny word guesser, not an AI model. I'm not Claude or any other AI assistant."
     if a == "myname": return "You're %s!" % cap(S["name"]) if S["name"] else "You haven't told me yet. Say: my name is ..."
     if a == "mylikes": return "You like " + ", ".join(S["likes"]) + "." if S["likes"] else "You haven't told me yet. Say: i like ..."
     if a == "game": g = pick(GAMES).split(":"); return "Try %s: %s. Or say guess, riddle or quiz to play with me." % (g[0], g[1])
@@ -254,6 +253,7 @@ def game(r, w):  # replies while a game is on
     sc[1] += 1; sc[0] += 1 if ok else 0; m = "Correct!" if ok else "Not quite: %s." % ans
     if sc[1] >= 5: S["mode"], S["score"] = "", [0, 0]; return m + " You scored %d/5!" % sc[0]
     return m + " " + act("@quiz")
+QW = ("why", "how", "what", "when", "where", "who", "which", "can", "should", "will", "is", "do", "does", "are", "tell", "explain", "describe")
 def reply(m):
     r, w = m.strip().lower(), words(m); T, nm = " ".join(w), (", " + cap(S["name"])) if S["name"] else ""
     if not w: return "Say something! Type help to see what I can do."
@@ -270,9 +270,11 @@ def reply(m):
         return "You rolled " + " + ".join([str(x) for x in R]) + (" = %d" % sum(R) if len(R) > 1 else "")
     t = topic(w); e = look(t) if t else None
     if e and not [c for c in t if c.isdigit()]: return answer(e)
-    v = tools(r, w)
+    v = (babble(r, w) if babble else None) or tools(r, w)
     if v: return v
-    best, sc = talk(w)
+    me = [x for x in w if x in ("you", "yourself")] and "tell me" not in T and "know" not in w  # about me, not a topic
+    e, (best, sc) = search(w, S["last"]) if search and len(w) < 15 and not me else None, talk(w)  # e: the topic sharing the most (and rarest) words
+    if e and w[0] in QW and sc < 2: return answer(e)
     if sc >= 2: return act(pick(best))
     for a in [a for a in ("i like", "i love", "i enjoy") if T.startswith(a + " ") and len(w) > 2]:
         S["likes"].append(" ".join(w[2:])); return "%s, good choice! I'll remember that." % cap(" ".join(w[2:]))
@@ -280,12 +282,10 @@ def reply(m):
                  ("i wish", "What would happen if %s came true?"), ("i think", "What makes you think %s?"), ("i am", "How long have you been %s?")):
         if T.startswith(a + " ") and len(w) > 2: return "%s is a great age%s!" % (w[2], nm) if w[2].isdigit() else q % reflect(w[2:])
     if w[0] == "because": return "Is that the real reason?"
+    if e: return answer(e)
     if best: return act(pick(best))
-    for k in [" ".join(w[i:i + 2]) for i in range(len(w) - 1)] + [x for x in w if len(x) > 2 and x not in NOKW]:
-        e = look(k)
-        if e: return answer(e)
     if t: return "I don't know about %s yet. I only know a few hundred topics: try what is gravity, or who was einstein." % t if KB else "I'd need know.py for that."
-    if w[0] in ("why", "how", "what", "when", "where", "who", "which", "can", "should", "will", "is", "do", "does", "are"):
+    if w[0] in QW:
         return "Good question! I'm a tiny offline helper, so I can't look everything up. I know maths, science, history and more: type help."
     S["n"] += 1
     return ("Tell me more!", "I see. What else?", "Interesting" + nm + ". Go on.", "I didn't quite get that. Type help to see what I can do.")[S["n"] % 4]
