@@ -31,11 +31,17 @@ def has(s, x):  # is the word x (or x with an ending like s, ed or ing) in s? Sh
         if t in SUF and (len(x) > 3 or t in ("", "s")): return True
         i = s.find(" " + x, j)
     return False
+def gcse(w):  # the GCSE dictionary (idx.py, bio.py, chem.py...), loaded only when asked; None if missing or out of memory
+    try: return __import__("idx").find(" ".join(w))
+    except Exception: return None
 def search(w, last=None):  # w: the message's words; last: the entry talked about last, for "how big is it"
+    g = gcse(w)
+    if g: return g
     q, T = [], " " + " ".join(w) + " "
     for x in [x for x in w if x not in STOP]:
         x = stem(SYN.get(x, x))
         if x not in STOP and len(x) > 1 and x not in q: q.append(x)
+    if not q and len(w) == 1 and (len(w[0]) > 1 or w[0] == "x") and w[0] not in PRON: q = [w[0]]  # one word on its own, like "mean": look it up anyway
     if last and [x for x in w if x in PRON]:
         for x in clean(last[:last.index("=")]).split()[:1]:
             if x not in q: q.append(x)

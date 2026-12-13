@@ -44,7 +44,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 
 | File | For | Notes |
 |---|---|---|
-| `snake.py` | fx-CG100 calculator | Uses only the built-in `casioplot` and `random`. Under 300 lines for the calculator. |
+| `snake.py` | fx-CG100 calculator | Uses only the built-in `casioplot` and `random`. Under 300 lines for the calculator. Needs `gamekit.py` (in the `home` folder) next to it. |
 | `snake_pc.py` | PC (Windows / Mac / Linux) | Needs only Python 3 with `tkinter`. |
 
 ## Calculator controls
@@ -54,6 +54,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | `^` `v` `<` `>` or `8` `2` `4` `6` | Steer |
 | `OK` or `EXE` | Choose in menus |
 | `DEL` | Pause menu (in the main menu: quit) |
+| `×` | Killswitch: the screen goes black at once and the game stops; press `×` again to carry on |
 
 ## PC controls
 
@@ -62,6 +63,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | `W` `A` `S` `D` or the arrow keys | Steer |
 | `Space` or `Enter` | Choose in menus |
 | `Esc` or `Backspace` | Pause menu (in the main menu: quit) |
+| `X` | Killswitch: the screen goes black at once and the game stops; press `X` again to carry on |
 
 Menus: `W`/`S` or the arrow keys to move, `Space` or `Enter` to pick.
 

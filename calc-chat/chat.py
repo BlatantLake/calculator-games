@@ -1,19 +1,9 @@
 # CALC CHAT (fx-CG100 and PC): a tiny offline chat helper. Type a message at the > prompt and press EXE; help shows what
 # it can do, bye stops it. Put know.py next to this file for its knowledge (it still runs without it, knowing less).
+try: from chatui import *  # chatui.py (calculator): the chat's own screen and keys, and the home screen's HOME key
+except ImportError: hub, IDLE = None, []  # (without it, the chat runs in the Shell; IDLE: work chatui.py does while no key is down)
 # ===================== chat (same as PC) =====================
-from math import sqrt, sin, cos, tan, asin, acos, atan, log, exp, pi, e, floor
-from random import randint
-COLS = 30  # the Shell's width in characters: lower it if lines wrap in the middle of words
-try: from know import KB, CAPS, TALK, JOKES, FACTS, RIDDLES, QUIZ, STORIES, POEMS, COMPLIMENTS, BALL, GAMES, HELP
-except Exception:  # no know.py (or not enough memory for it): a little to get by on
-    KB, CAPS, STORIES, POEMS = (), (), ("A calculator learned to talk. It said hello to you. The end.",), ("Roses are red,\nviolets are blue,\nI'm a calculator\nand I like you.",)
-    JOKES, FACTS, BALL = ("Why is six afraid of seven? Because seven ate nine.",), ("Octopuses have three hearts.",), ("Yes!", "No.", "Maybe.")
-    TALK = ("hi;hello;hey|Hi{n}!", "how are you|Good, thanks! You?", "who are you;what are you|@whoami", "thanks;thank you|You're welcome!", "help;what can you do|@help", "bye;goodbye;quit;exit|@bye",
-            "joke|@joke", "fact|@fact", "guess|@guess", "flip;coin|@coin", "roll;dice|@dice", "riddle|@riddle", "quiz|@quiz", "=ok;=cool;=nice|@ack", "more;tell me more|@more")
-    COMPLIMENTS, RIDDLES, QUIZ, GAMES = ("You're great!",), ("What has keys but can't open locks?|piano",), ("What is 7 x 8?|56",), ("CHESS:play the CPU",)
-    HELP = ("I can do maths (2(3+4)^2, 5 plus 3), solve x, convert units (5 km to mi), jokes and games.", "Put know.py next to me to teach me lots more!")
-try: from brain import search, babble  # brain.py: finds the best topic for a question, and guesses words to babble
-except Exception: search = babble = None
+from math import sqrt, sin, cos, tan, asin, acos, atan, log, exp, pi, e, floor; from random import randint; COLS = 30  # COLS: the Shell's width in characters: lower it if lines wrap in the middle of words
 def pick(L): return L[randint(0, len(L) - 1)]
 def say(*parts):  # print the text in lines of up to COLS characters, breaking between words
     for para in " ".join([str(p) for p in parts]).split("\n"):
@@ -36,23 +26,41 @@ for p in ("u:you r:are ur:your im:i_am whats:what_is wats:what_is wat:what wot:w
 def stem(w):  # colours -> colour, studies -> study, feeling -> feel
     return w[:-3] + "y" if len(w) > 4 and w.endswith("ies") else w[:-3] if len(w) > 5 and w.endswith("ing") else w[:-1] if len(w) > 3 and w[-1] == "s" and w[-2] not in "sui" else w
 TK, V = [], {}  # TALK as (triggers, replies), a trigger: (whole message?, its words stemmed, how many words); V: every word known, for typos
-for t in TALK:
-    a, r = t.split("|", 1); T = []
-    for g in a.split(";"):
-        x = g[0] == "="; g = g.lstrip("="); t = (x, g if x else " " + " ".join([stem(w) for w in g.split()]) + " ", len(g.split())); T += [] if t in T else [t]
-        for w in g.split(): V[w] = 1
-    TK.append((T, r.split("|")))
-for k in [e[1:e.index("=")].replace("/", " ") for e in KB] + [c.split(":")[0] for c in CAPS] + ["solve factor prime binary average median convert remember capital reverse times table letters about there their where which would could"
-     " should people thing think other after before because really little world great right please thanks hello start never always every"]:
-    for w in k.split(): V[w] = 1
+def ready():  # load know.py, brain.py and cat.py, and build TK and V: the chat screen comes up first, then chatui.py runs this while no key is down (or the first reply does)
+    global KB, CAPS, TALK, JOKES, FACTS, RIDDLES, QUIZ, STORIES, POEMS, COMPLIMENTS, BALL, GAMES, HELP, search, babble, pre
+    try: from know import KB, CAPS, TALK, JOKES, FACTS, RIDDLES, QUIZ, STORIES, POEMS, COMPLIMENTS, BALL, GAMES, HELP
+    except Exception:  # no know.py (or not enough memory for it): a little to get by on
+        KB, CAPS, STORIES, POEMS = (), (), ("A calculator learned to talk. It said hello to you. The end.",), ("Roses are red,\nviolets are blue,\nI'm a calculator\nand I like you.",)
+        JOKES, FACTS, BALL = ("Why is six afraid of seven? Because seven ate nine.",), ("Octopuses have three hearts.",), ("Yes!", "No.", "Maybe.")
+        TALK = ("hi;hello;hey|Hi{n}!", "how are you|Good, thanks! You?", "who are you;what are you|@whoami", "thanks;thank you|You're welcome!", "help;what can you do|@help", "bye;goodbye;quit;exit|@bye",
+                "joke|@joke", "fact|@fact", "guess|@guess", "flip;coin|@coin", "roll;dice|@dice", "riddle|@riddle", "quiz|@quiz", "=ok;=cool;=nice|@ack", "more;tell me more|@more")
+        COMPLIMENTS, RIDDLES, QUIZ, GAMES = ("You're great!",), ("What has keys but can't open locks?|piano",), ("What is 7 x 8?|56",), ("CHESS:play the CPU",)
+        HELP = ("I can do maths (2(3+4)^2, 5 plus 3), solve x, convert units (5 km to mi), jokes and games.", "Put know.py next to me to teach me lots more!"); say("(know.py is missing, so I know less.)")
+    try: from brain import search, babble  # brain.py: finds the best topic for a question, and guesses words to babble
+    except Exception: search = babble = None
+    try: from cat import pre  # cat.py: the catalog, n~ style accent shortcuts, and Spanish <-> English (with tr.py)
+    except Exception: pre = None
+    for t in TALK:
+        a, r = t.split("|", 1); T = []
+        for g in a.split(";"):
+            x = g[0] == "="; g = g.lstrip("="); t = (x, g if x else " " + " ".join([stem(w) for w in g.split()]) + " ", len(g.split())); T += [] if t in T else [t]
+            for w in g.split(): V[w] = 1
+        TK.append((T, r.split("|")))
+    for k in [e[1:e.index("=")].replace("/", " ") for e in KB] + [c.split(":")[0] for c in CAPS] + ["solve factor prime binary average median convert remember capital reverse times table letters about there their where which would could"
+         " should people thing think other after before because really little world great right please thanks hello start never always every"]:
+        for w in k.split(): V[w] = 1
 def close(a, b):  # one letter wrong, missing, extra or two swapped
     if a[0] != b[0] or abs(len(a) - len(b)) > 1: return False
-    if len(a) < len(b): a, b = b, a
-    i = 0
+    a, b, i = (b, a, 0) if len(a) < len(b) else (a, b, 0)
     while i < len(b) and a[i] == b[i]: i += 1
     return a[i + 1:] == b[i + (len(a) == len(b)):] or len(a) == len(b) and a[i + 2:] == b[i + 2:] and a[i:i + 2] == b[i + 1:i + 2] + b[i:i + 1]
+def known(w):  # a word know.py or the dictionary (idx.py) uses: not a typo (stack isn't snack, margin isn't martin)
+    try: K = __import__("idx").K
+    except Exception: K = ()
+    return [1 for L in (KB, K, FACTS, JOKES) for e in L if " " + w in e or "/" + w in e or " " + w[:1].upper() + w[1:] in e]
+OK = " blank block chair chest death dying fried greet guest hurry layer liver lover maker pride quiet quite scare scope sheep shock since spend stair stare steak stick stuck swing theme timer wound yours choir crown score sheet spare stage steal "
 def fix(w):
-    for v in [] if len(w) < 5 or w in V or not w.isalpha() or [e for e in KB if " " + w in e or " " + w[:1].upper() + w[1:] in e] else V:  # (not a typo if know.py uses it)
+    for v in [] if len(w) < 5 or w in V or not w.isalpha() or " " + w + " " in OK or known(w) else V:
         if close(w, v): return v
     return w
 def words(m):  # lower case, no punctuation, slang spelled out, typos fixed
@@ -63,7 +71,10 @@ def words(m):  # lower case, no punctuation, slang spelled out, typos fixed
 # ---- maths
 def fact(n): return 1 if n < 2 else int(n) * fact(int(n) - 1)
 def log10(x): return log(x) / log(10)
-FN = {"sqrt": sqrt, "sin": sin, "cos": cos, "tan": tan, "asin": asin, "acos": acos, "atan": atan, "log": log, "ln": log, "log10": log10, "exp": exp, "abs": abs, "round": round, "floor": floor, "fact": fact, "pi": pi, "e": e}
+def dg(f): return lambda x: round(f(x * pi / 180), 12) + 0  # trig in degrees, like the calculator (+ 0: not -0)
+def ag(f): return lambda x: f(x) * 180 / pi
+def tand(x): return FN["sin"](x) / FN["cos"](x) + 0 if FN["cos"](x) else [][0]  # tan 90: Math ERROR ([][0]: an error)
+FN = {"sqrt": sqrt, "sin": dg(sin), "cos": dg(cos), "tan": tand, "asin": ag(asin), "acos": ag(acos), "atan": ag(atan), "log": log10, "ln": log, "log10": log10, "exp": exp, "abs": abs, "round": round, "floor": floor, "fact": fact, "pi": pi, "e": e}
 CONST = ("pi", "e", "ans", "x")
 def toks(s):  # split maths into numbers, names and symbols; None if something else is in it
     T, i = [], 0
@@ -84,15 +95,19 @@ def calc(s, x=None):  # the value of maths like 2(3+4)^2, 3x4 or sqrt(2)/2 (x: t
     if not T or [t for t in T if t[0].isalpha() and t not in FN and t not in CONST]: return None
     T, out = ["*" if t == "x" and x is None else t for t in T], []
     if not [t for t in T if kind(t) in "nvf"]: return None
-    for t in T:  # 2pi, 3(4), (1)(2), 2sqrt(9): multiply; sqrt 9: sqrt(9)
-        if out and kind(out[-1]) == "f" and kind(t) in "nv": t = "(" + t + ")"
-        elif out and kind(out[-1]) in ("n", "v", ")") and kind(t) in ("n", "v", "f", "("): out.append("*")
+    for i in range(len(T)):  # 2pi, 3(4), (1)(2), 2sqrt(9): multiply; sqrt 9: sqrt(9); sqrt -4: sqrt(-4)
+        t = T[i]; k = kind(t[1:] if t[0] == "-" and len(t) > 1 else t)
+        if t == "-" and out and kind(out[-1]) == "f" and i + 1 < len(T) and kind(T[i + 1]) in "nv": T[i + 1] = "-" + T[i + 1]; continue
+        if out and kind(out[-1]) == "f" and k in "nv": t = "(" + t + ")"
+        elif out and kind(out[-1]) in ("n", "v", ")") and k in ("n", "v", "f", "("): out.append("*")
         out.append(t)
     env = dict(FN); env["ans"], env["x"] = S["ans"], x
     try: v = eval("".join(out), env)
     except ZeroDivisionError: return "Can't divide by zero!"
+    except (ValueError, IndexError, OverflowError): v = "E"
     except Exception: return None
-    return v if isinstance(v, (int, float)) else None  # (or the divide by zero message)
+    if v == "E" or str(v)[-2:] == "j)": return "Math ERROR: %s is undefined (no real answer)." % s.strip()  # tan 90, sqrt -4, log 0, asin 2
+    return v if isinstance(v, (int, float)) else None  # (or a message)
 NUMW = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
 OPS = (("what is", ""), ("how much is", ""), ("calculate", ""), ("work out", ""), ("multiplied by", "*"), ("divided by", "/"), ("to the power of", "^"),
@@ -110,20 +125,6 @@ def wordmath(r):  # five plus three -> 5+3
     for a, b in OPS: s = s.replace(" " + a + " ", " " + b + " ")
     return s.strip()
 def num(v): return str(int(v)) if isinstance(v, float) and v == floor(v) and abs(v) < 1e15 else "%.10g" % v if isinstance(v, float) else str(v)  # 0.3, not 0.30000000000000004
-def solve(eq):  # x for an equation in x up to x^2, like 2x+3=11 or x^2-5x+6=0
-    l, r = (eq if "=" in eq else eq + "=0").split("=", 1)
-    def f(x): a, b = calc(l, x), calc(r, x); return a - b if isinstance(a, (int, float)) and isinstance(b, (int, float)) else None
-    c, p, m, q = f(0), f(1), f(-1), f(2)
-    if None in (c, p, m, q): return "I couldn't read that. Try something like: solve 2x+3=11"
-    a, b = (p + m) / 2 - c, (p - m) / 2
-    if abs(4 * a + 2 * b + c - q) > 1e-9 * (1 + abs(q)): return "I can only solve equations up to x^2, sorry."
-    if abs(a) < 1e-12:
-        if abs(b) < 1e-12: return "That's true for every x." if abs(c) < 1e-12 else "No x makes that true."
-        S["ans"] = -c / b; return "x = " + num(-c / b)
-    d = b * b - 4 * a * c
-    if d < 0: return "No real answers: x = %s +/- %si" % (num(-b / (2 * a)), num(sqrt(-d) / (2 * abs(a))))
-    r1, r2 = (-b + sqrt(d)) / (2 * a), (-b - sqrt(d)) / (2 * a); S["ans"] = r1
-    return "x = " + num(r1) if d == 0 else "x = %s or x = %s" % (num(r1), num(r2))
 def factors(n):
     out, d = [], 2
     while d * d <= n:
@@ -160,7 +161,10 @@ def convert(m):  # 5 km to miles, 100 f in c, how many cm in a metre
 def title(s): return " ".join([w.upper() if len(w) < 4 else w[:1].upper() + w[1:] for w in s.split()])
 def tools(r, w):  # maths and the other things worked out rather than looked up; r: as typed (lower case), w: its words
     T, n = " " + " ".join(w) + " ", [int(x) for x in w if x.isdigit()]
-    if r.startswith("solve "): return solve(r[6:].replace(" ", ""))
+    if [c for c in r if c.isdigit()] or (r.split(" ") + [""])[r.split(" ")[0] in ("now", "then", "so", "ok")] in ("expand", "factorise", "factorize", "factor", "simplify", "rationalise", "complete", "solve"):  # alg.py: algebra, surds, trig, 5!
+        try: import alg; FN.update(alg.FN); v = alg.alg(r, calc, S)
+        except Exception: v = None  # (no alg.py, or no memory for it)
+        if v or r.startswith("solve "): return v or "I can solve things like 2x+3=11, x^2-5x+6=0 or 2x+y=7, x-y=2. Use numbers for everything except the letters you want."
     if w[0] == "factor" or "factors of" in T or "prime factors" in T:
         return "%d = %s" % (n[0], " x ".join([str(x) for x in factors(n[0])])) if n and n[0] > 1 else "Pick a whole number above 1."
     if "prime" in w and n and w[0] == "is":
@@ -175,13 +179,12 @@ def tools(r, w):  # maths and the other things worked out rather than looked up;
         v.sort(); k = len(v) // 2; S["ans"] = sum(v) if "sum" in w else (v[k] + v[-k - 1]) / 2 if "median" in w else sum(v) / len(v)
         return "%s = %s" % ("Sum" if "sum" in w else "Median" if "median" in w else "Mean", num(S["ans"]))
     if "what percent" in T and " of " in T and len(n) > 1: return "%s%%" % num(100.0 * n[0] / n[1]) if n[1] else "Can't divide by zero!"
-    if "random number" in T or "pick a number" in T: a, b = (n + [1, 100])[:2] if len(n) != 1 else (1, n[0]); return "%d!" % randint(min(a, b), max(a, b))
+    if "random number" in T or "pick a number" in T: a, b = (n + [1, 100])[:2] if len(n) != 1 else (1, n[0]); return "I picked %d." % randint(min(a, b), max(a, b))
     if w[0] == "reverse" and len(w) > 1: s = " ".join(w[1:]); return "".join([s[i] for i in range(len(s) - 1, -1, -1)])
     if "how many letters" in T and " in " in T: return "%d letters." % len(T.split(" in ", 1)[1].replace(" ", ""))
     if "times table" in T and n: return "%d x 1 to 12: " % n[0] + ", ".join([str(n[0] * i) for i in range(1, 13)])
     if "capital" in w:
-        for c in CAPS:
-            k, v = c.split(":")
+        for k, v in [c.split(":") for c in CAPS]:
             if " " + k + " " in T: return "The capital of %s is %s." % (title(k), v)
             if " " + v.lower() + " " in T: return "%s is the capital of %s." % (v, title(k))
         if CAPS: return "I don't know that one. I know the capitals of about 75 countries: try capital of japan."
@@ -191,8 +194,7 @@ def tools(r, w):  # maths and the other things worked out rather than looked up;
 # ---- looking things up
 def look(t):  # the KB entry for topic t, if there is one
     for k in (t, " ".join([stem(w) for w in t.split()]), t.replace(" ", "")):
-        for e in KB:
-            if "/" + k + "/" in e[:e.index("=")]: return e
+        for e in [e for e in KB if "/" + k + "/" in e[:e.index("=")]]: return e
 def answer(e):  # say an entry and keep its "more" part for later
     a = e[e.index("=") + 1:].split("~"); S["more"], S["last"] = a[1] if len(a) > 1 else "", e
     return a[0] + (" (Say more for more.)" if len(a) > 1 else "")
@@ -200,12 +202,11 @@ ASK = ("what is a", "what is an", "what is the", "what is", "what are", "what wa
        "tell me about", "tell me more about", "talk about", "define", "explain", "describe", "what do you know about", "do you know about", "do you know",
        "facts about", "info on", "information on", "what does", "meaning of", "how does", "how do", "where is", "when was", "when did", "what about")
 def topic(w):  # what a question like "what is gravity" or "tell me about the moon" is about
-    T = " ".join(w)
-    for a in [a for a in ASK if T.startswith(a + " ")][:1]:
-        t = T[len(a) + 1:].split()
-        while t and t[0] in ("a", "an", "the"): t = t[1:]
-        while t and t[-1] in ("mean", "work", "is", "are", "for", "please", "like", "happen", "from"): t = t[:-1]
-        return " ".join(t)
+    for a in [a for a in ASK if " ".join(w).startswith(a + " ")][:1]:
+        t = " ".join(w)[len(a) + 1:].split()
+        while t and t[0] in ("a", "an", "the", "calculate"): t = t[1:]
+        while len(t) > 1 and t[-1] in ("mean", "work", "is", "are", "for", "please", "like", "happen", "from"): t = t[:-1]
+        return "" if t[:1] in (["you"], ["i"], ["we"]) else " ".join(t)  # (how do you do: not a topic)
     return ""
 # ---- chat
 REFLECT = {"i": "you", "me": "you", "my": "your", "am": "are", "mine": "yours", "myself": "yourself", "you": "I", "your": "my", "yours": "mine", "are": "am", "yourself": "myself", "was": "were"}
@@ -255,8 +256,10 @@ def game(r, w):  # replies while a game is on
     return m + " " + act("@quiz")
 QW = ("why", "how", "what", "when", "where", "who", "which", "can", "should", "will", "is", "do", "does", "are", "tell", "explain", "describe")
 def reply(m):
-    r, w = m.strip().lower(), words(m); T, nm = " ".join(w), (", " + cap(S["name"])) if S["name"] else ""
-    if not w: return "Say something! Type help to see what I can do."
+    IDLE and IDLE.pop(0)(); m, v = pre(m) if pre else (m, None); r, w = m.strip().lower(), words(m); T, nm = " ".join(w), (", " + cap(S["name"])) if S["name"] else ""
+    if v or not w: return v or "Say something! Type help to see what I can do."
+    for a in [a + " " + b + " " for a in ("how do you", "how do i", "how can i", "how would you", "how do we", "how to") for b in ("calculate", "work out", "find", "measure")]:
+        if T.startswith(a): r = "calculate " + T[len(a):]; w = ["how", "do"] + r.split(); T = " ".join(w)  # how do you work out density: like how do calculate density
     if S["mode"]: return game(r, w)
     for a in [a for a in ("my name is", "call me", "i am called", "my names", "the name is") if T.startswith(a + " ")]:
         S["name"] = T[len(a) + 1:].split()[0]; return "Nice to meet you, %s!" % cap(S["name"])
@@ -275,7 +278,7 @@ def reply(m):
     me = [x for x in w if x in ("you", "yourself")] and "tell me" not in T and "know" not in w  # about me, not a topic
     e, (best, sc) = search(w, S["last"]) if search and len(w) < 15 and not me else None, talk(w)  # e: the topic sharing the most (and rarest) words
     if e and w[0] in QW and sc < 2: return answer(e)
-    if sc >= 2: return act(pick(best))
+    if sc >= 2 or sc and len(w) == 1 and best[0][0] == "@": return act(pick(best))  # (fact: a fact, not the factor topic)
     for a in [a for a in ("i like", "i love", "i enjoy") if T.startswith(a + " ") and len(w) > 2]:
         S["likes"].append(" ".join(w[2:])); return "%s, good choice! I'll remember that." % cap(" ".join(w[2:]))
     for a, q in (("i feel", "Why do you feel %s?"), ("i want", "What would %s mean to you?"), ("i need", "Why do you need %s?"),
@@ -285,15 +288,13 @@ def reply(m):
     if e: return answer(e)
     if best: return act(pick(best))
     if t: return "I don't know about %s yet. I only know a few hundred topics: try what is gravity, or who was einstein." % t if KB else "I'd need know.py for that."
-    if w[0] in QW:
-        return "Good question! I'm a tiny offline helper, so I can't look everything up. I know maths, science, history and more: type help."
-    S["n"] += 1
-    return ("Tell me more!", "I see. What else?", "Interesting" + nm + ". Go on.", "I didn't quite get that. Type help to see what I can do.")[S["n"] % 4]
-def main():
-    say("CALC CHAT\nHi! I'm a tiny offline helper. Type help to see what I can do, or bye to stop." + ("" if KB else "\n(know.py is missing, so I know less.)"))
+    if w[0] in QW: return "Good question! I'm a tiny offline helper, so I can't look everything up. I know maths, science, history and more: type help."
+    S["n"] += 1; return ("Tell me more!", "I see. What else?", "Interesting" + nm + ". Go on.", "I didn't quite get that. Type help to see what I can do.")[S["n"] % 4]
+def main():  # (it may run again: a game of guess, riddle or quiz left with AC last time is over)
+    S["mode"], S["score"] = "", [0, 0]; IDLE[:] = [] if TK else [ready]; say("CALC CHAT\nHi! I'm a tiny offline helper. Type help to see what I can do, or bye to stop.")
     while True:
         try: r = reply(input("> "))
         except (EOFError, KeyboardInterrupt): break
         if r is None: say("Bye" + ((" " + cap(S["name"])) if S["name"] else "") + "! Come back any time."); break
         say(r)
-main()
+if not (hub and hub.go): main()  # (opened from the home screen, it calls main() itself)

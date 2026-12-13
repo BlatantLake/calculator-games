@@ -19,13 +19,19 @@ Games written in Python for the **Casio fx-CG100** graphing calculator. Most als
 
 Each game's folder has its own README that covers its files, controls and how to play.
 
+## Home screen
+
+[Home](home/) is one home screen for all the games, styled like the calculator's own HOME screen: pick a game's icon (or press its number) and it opens. Press `HOME` in a game (`H` on PC) to pause it and go back, and pick it again to carry on. Scores, settings and Chess saves are kept between visits. Copy `home.py` and `homekey.py` next to the games' calculator files and run `home.py`, or run `python3 home/home_pc.py` on PC. Press `AC` to stop it and go to the Shell (then you can turn the calculator off); type `R()` in the Shell and press `EXE` to go back to where you were. You don't have to use it: each game still runs on its own.
+
+`home/keytest.py` shows the code of each key you press, to check keys on a real calculator. (The old Calculator app has been removed: [Calc Chat](calc-chat/) does all its sums.)
+
 ## Playing on the calculator
 
 1. Connect the fx-CG100 to your computer with USB and pick the USB flash mode on the calculator.
-2. Copy the game's calculator file (for example `pack.py`) onto it.
+2. Copy the game's calculator file (for example `pack.py`) onto it, with `gamekit.py` from the `home` folder. Every game needs `gamekit.py`: it holds the code all the games share, so it's loaded once.
 3. Open the **Python** app, pick the file and run it.
 
-Each game spends about a second measuring the calculator's fonts when it starts, so the text sits in the middle of its boxes.
+Each game spends about a second measuring the calculator's fonts when it starts, so the text sits in the middle of its boxes. Opened from the [home screen](home/), games skip that, and skip compiling `gamekit.py` again, so they start quicker.
 
 ## Playing on PC
 
@@ -36,6 +42,10 @@ python3 block-pack/pack_pc.py
 ```
 
 On Linux, if you get an error about `tkinter` or `libtk`, install Tk (for example `sudo pacman -S tk` on Arch, `sudo apt install python3-tk` on Debian/Ubuntu).
+
+## Killswitch
+
+Every game has a killswitch: press `×` on the calculator (`X` on PC) and the screen goes black at once, with the game stopped. Press it again and the screen comes back as it was, so you can carry on. It works on every screen: menus, the controls screen and in play. A game only notices it when it reads the keys, so during a short animation (or while the Chess CPU is thinking) it takes effect as soon as that ends.
 
 ## Making changes
 

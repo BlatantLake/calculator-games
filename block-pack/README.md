@@ -33,7 +33,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 
 | File | For | Notes |
 |---|---|---|
-| `pack.py` | fx-CG100 calculator | Uses only the built-in `casioplot` and `random`. Under 300 lines for the calculator. |
+| `pack.py` | fx-CG100 calculator | Uses only the built-in `casioplot` and `random`. Under 300 lines for the calculator. Needs `gamekit.py` (in the `home` folder) next to it. |
 | `pack_pc.py` | PC (Windows / Mac / Linux) | Needs only Python 3 with `tkinter`. |
 
 ## Calculator controls
@@ -45,6 +45,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | `\|<` `>\|` | Pick the previous / next piece |
 | `OK` or `EXE` | Place the piece, choose in menus |
 | `DEL` | Pause menu (in the main menu: quit) |
+| `×` | Killswitch: the screen goes black at once and the game stops; press `×` again to carry on |
 
 ## PC controls
 
@@ -54,5 +55,6 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | `Q` / `E` (or `Tab`) | Pick the previous / next piece |
 | `Space` or `Enter` | Place the piece, choose in menus |
 | `Esc` or `Backspace` | Pause menu (in the main menu: quit) |
+| `X` | Killswitch: the screen goes black at once and the game stops; press `X` again to carry on |
 
 See the [main README](../README.md) for how to copy a game to the calculator, run it on PC and change the code.

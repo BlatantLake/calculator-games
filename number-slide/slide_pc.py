@@ -3,6 +3,7 @@
 # ARROWS or WASD: slide the tiles
 # SPACE or ENTER: choose in menus
 # ESC or BACKSPACE: pause menu (themes, quit game), in the main menu: quit
+# X: killswitch: the screen goes black at once, until you press X again
 #
 # The section below imitates the calculator's casioplot module
 # (set_pixel, draw_string, getkey, ...) in a tkinter window, so the
@@ -10,7 +11,6 @@
 import os
 import time
 import tkinter as tk
-import tkinter.font as tkfont
 from random import randint, random
 
 _W, _H, _S = 384, 192, 3          # calculator screen size, zoom
@@ -18,17 +18,32 @@ _root = tk.Tk()
 _root.title("Number Slide")
 _root.resizable(False, False)
 _root.protocol("WM_DELETE_WINDOW", lambda: os._exit(0))
+# Opened from the home screen (home/home_pc.py): quitting the game, or closing its window, hides it and goes back to the
+# home screen instead of ending, so its scores, saves and settings are still there when the home screen opens it again.
+_HOME, _closing = os.environ.get("CALC_GAMES_HOME"), [0]
+if _HOME:
+    import atexit, sys
+    _root.protocol("WM_DELETE_WINDOW", lambda: _closing.__setitem__(0, 1))  # the game stops at its next key read or wait
+    def _serve():  # runs when the game's main() has returned: wait hidden until the home screen opens the game again
+        while True:
+            _closing[0] = 0; _down.clear(); _root.withdraw(); _root.update(); sys.stdout.write("home\n"); sys.stdout.flush()
+            if sys.stdin.readline().strip() != "open": os._exit(0)  # the home screen has gone
+            _root.deiconify(); _root.lift(); _root.focus_force(); _root.update(); _down.clear()
+            try: globals()["main"]()
+            except SystemExit: pass
+    atexit.register(_serve)
 _cv = tk.Canvas(_root, width=_W * _S, height=_H * _S, bg="white",
                 highlightthickness=0)
-_cv.pack()
+_root.configure(bg="black"); _cv.pack(expand=True)  # if the window manager makes the window bigger, the screen stays in the middle, on black
+try: _root.attributes("-type", "dialog")  # asks tiling window managers (X11, XWayland) to float the window at its own size
+except tk.TclError: pass
 _img = tk.PhotoImage(width=_W * _S, height=_H * _S)
 _cv.create_image(0, 0, image=_img, anchor="nw")
-_PX = {"small": 11, "medium": 14, "large": 22}
-_FONTS = {n: tkfont.Font(family="Helvetica", size=-px * _S, weight="bold")
-          for n, px in _PX.items()}
 _down = {}          # physical keycode -> [game code, release timer]
 # PC key -> calculator key code used by the game
-_KEYMAP = {"Left": 23, "Right": 25, "Up": 14, "Down": 34,
+_KEYMAP = {"h": 12, "H": 12, "Home": 12,                # HOME: back to the home screen (when opened from it)
+           "Left": 23, "Right": 25, "Up": 14, "Down": 34,
+           "x": 74, "X": 74,  # killswitch: black screen until X is pressed again
            "a": 23, "d": 25, "w": 14, "s": 34,
            "A": 23, "D": 25, "W": 14, "S": 34,
            "space": 95, "Return": 95, "KP_Enter": 95,
@@ -118,20 +133,102 @@ def clear_screen():
     _tbox.clear()
 
 
+# Text in pixels, like the calculator's font, so it zooms like the rest of the screen. The letters are the X11
+# "fixed" pixel fonts (clB6x10, 7x13B, 9x18B: public domain). Per size: the line height, then for each character
+# from space to ~ its width and its rows in hex, each bit a pixel (the lowest bit on the left).
+_GLYPHS = {
+    "small": (10, ("6:;6:c.c.c.c.c.c..c;6:14.14.14;6:.14.14.3e.14.3e.14.14;6:.8.3c.a.1c.28.1e.8;6:.6.26.10.8.4.32.30;6:.1c.2.2.4.2"
+        "a.12.2c;6:18.8.4;6:30.18.18.c.c.c.18.18.30;6:6.c.c.18.18.18.c.c.6;6:..8.2a.1c.2a.8;6:..8.8.3e.8.8;6:......18.1"
+        "8.8.4;6:....3e;6:......18.18;6:20.20.10.10.8.8.4.4.2.2;6:1c.36.36.36.36.36.36.1c;6:18.1c.18.18.18.18.18.18;6:1"
+        "c.36.30.18.18.c.c.3e;6:1c.36.30.18.30.30.36.1c;6:30.38.38.3c.34.36.3e.30;6:3e.6.6.1e.30.30.36.1c;6:18.c.6.1e.3"
+        "6.36.36.1c;6:3e.36.30.30.18.18.c.c;6:1c.36.36.1c.36.36.36.1c;6:1c.36.36.36.3c.30.18.c;6:.18.18...18.18;6:..18."
+        "18...18.18.8.4;6:..30.c.3.c.30;6:...3e..3e;6:..3.c.30.c.3;6:1e.33.30.18.c.c..c;6:.1e.33.3b.3b.1b.3.1e;6:.8.1c."
+        "36.36.3e.36.36;6:.1e.36.36.1e.36.36.1e;6:.1c.36.6.6.6.36.1c;6:.1e.36.36.36.36.36.1e;6:.3e.6.6.1e.6.6.3e;6:.3e."
+        "6.6.1e.6.6.6;6:.1c.36.6.3e.36.36.3c;6:.36.36.36.3e.36.36.36;6:.1e.c.c.c.c.c.1e;6:.38.30.30.30.36.36.1c;6:.36.3"
+        "6.1e.e.1e.36.36;6:.6.6.6.6.6.6.3e;6:.22.36.3e.3e.3e.36.36;6:.32.36.3e.3e.3e.36.26;6:.1c.36.36.36.36.36.1c;6:.1"
+        "e.36.36.1e.6.6.6;6:.1c.36.36.36.36.36.1c.30;6:.1e.36.36.1e.e.1e.36;6:.1c.36.6.1c.30.36.1c;6:.3f.c.c.c.c.c.c;6:"
+        ".36.36.36.36.36.36.1c;6:.36.36.36.36.36.1c.8;6:.36.36.3e.3e.3e.36.22;6:.36.36.3e.1c.3e.36.36;6:.36.36.36.1c.1c"
+        ".1c.1c;6:.3e.30.38.1c.e.6.3e;6:3c.c.c.c.c.c.c.c.3c;6:2.2.4.4.8.8.10.10.20.20;6:1e.18.18.18.18.18.18.18.1e;6:c."
+        "16.23;6:........3f;6:c.8.10;6:...3c.36.36.36.2c;6:6.6.6.1e.36.36.36.1e;6:...3c.6.6.6.3c;6:30.30.30.3c.36.36.36"
+        ".3c;6:...1c.36.3e.6.1c;6:38.c.c.1e.c.c.c.c.4;6:...3c.36.36.36.3c.30.1c;6:6.6.6.1e.36.36.36.36;6:c.c..e.c.c.c.1"
+        "e;6:18.18..1c.18.18.18.18.18.e;6:6.6.6.36.1e.e.1e.36;6:e.c.c.c.c.c.c.1e;6:...16.3e.3e.3e.36;6:...1a.36.36.36.3"
+        "6;6:...1c.36.36.36.1c;6:...1e.36.36.36.1e.6.6;6:...3c.36.36.36.3c.30.30;6:...3a.e.6.6.6;6:...3c.6.1c.30.1e;6:c"
+        ".c.c.1e.c.c.c.18;6:...36.36.36.36.2c;6:...36.36.36.1c.8;6:...36.3e.3e.3e.14;6:...36.36.1c.36.36;6:...36.36.36."
+        "36.3c.30.1c;6:...3e.38.1c.e.3e;6:30.18.18.18.c.18.18.18.30;6:8.8.8.8.8.8.8.8.8;6:6.c.c.c.18.c.c.c.6;6:.4.2a.10")),
+    "medium": (13, ("7:;7:..c.c.c.c.c.c..c.c;7:..36.36.36;7:..14.14.3e.3e.14.3e.3e.14.14;7:..c.1e.2d.d.1e.2c.2d.1e.c;7:..27.35.17.1"
+        "8.c.6.3a.2b.39;7:..e.1b.1b.1b.e.2b.3b.1b.2e;7:..c.c.c.c;7:..18.c.c.6.6.6.c.c.18;7:..6.c.c.18.18.18.c.c.6;7:..."
+        ".12.c.3f.3f.c.12;7:....c.c.3f.3f.c.c;7:........1c.1c.c.6;7:.......3f;7:.........c.1e.c;7:..30.30.18.18.c.6.6.3"
+        ".3;7:..c.12.33.33.33.33.33.12.c;7:..c.e.d.c.c.c.c.c.3f;7:..1e.33.33.30.1c.6.3.3.3f;7:..3f.30.18.c.1e.30.30.33."
+        "1e;7:..30.38.3c.36.33.33.3f.30.30;7:..3f.3.3.1f.33.30.30.33.1e;7:..1e.33.3.3.1f.33.33.33.1e;7:..3f.30.30.18.18"
+        ".c.c.6.6;7:..1e.33.33.33.1e.33.33.33.1e;7:..1e.33.33.33.3e.30.30.33.1e;7:....c.c...c.c;7:....c.1e.c..1c.1c.c.6"
+        ";7:..30.18.c.6.3.6.c.18.30;7:.....3f...3f;7:..3.6.c.18.30.18.c.6.3;7:..1e.33.33.30.1c.c..c.c;7:..1e.31.31.3d.3"
+        "5.3d.1.31.1e;7:..1e.33.33.33.3f.33.33.33.33;7:..1f.33.33.33.1f.33.33.33.1f;7:..1e.33.3.3.3.3.3.33.1e;7:..1f.33"
+        ".33.33.33.33.33.33.1f;7:..3f.3.3.3.1f.3.3.3.3f;7:..3f.3.3.3.1f.3.3.3.3;7:..1e.33.3.3.3b.33.33.33.3e;7:..33.33."
+        "33.33.3f.33.33.33.33;7:..3f.c.c.c.c.c.c.c.3f;7:..30.30.30.30.30.30.30.33.1e;7:..23.33.1b.f.7.f.1b.33.23;7:..3."
+        "3.3.3.3.3.3.3.3f;7:..21.33.3f.3f.33.33.33.33.33;7:..33.33.37.37.3f.3b.3b.33.33;7:..1e.33.33.33.33.33.33.33.1e;"
+        "7:..1f.33.33.33.1f.3.3.3.3;7:..1e.33.33.33.33.33.37.3b.1e.30;7:..1f.33.33.33.1f.f.1b.33.23;7:..1e.33.3.3.1e.30"
+        ".30.33.1e;7:..3f.c.c.c.c.c.c.c.c;7:..33.33.33.33.33.33.33.33.1e;7:..33.33.33.12.12.1e.c.c.c;7:..33.33.33.33.33"
+        ".3f.3f.33.21;7:..21.33.12.1e.c.1e.12.33.21;7:..33.33.1e.1e.c.c.c.c.c;7:..3f.30.30.18.c.6.3.3.3f;7:..1e.6.6.6.6"
+        ".6.6.6.1e;7:..3.3.6.6.c.18.18.30.30;7:..1e.18.18.18.18.18.18.18.1e;7:..c.1e.33.21;7:..........3f.3f;7:.6.c.18;"
+        "7:.....1e.30.3e.33.33.3e;7:..3.3.3.1f.33.33.33.33.1f;7:.....1e.33.3.3.33.1e;7:..30.30.30.3e.33.33.33.33.3e;7:."
+        "....1e.33.3f.3.33.1e;7:..1c.36.6.6.f.6.6.6.6;7:.....2e.33.33.1e.3.1e.33.1e;7:..3.3.3.1f.33.33.33.33.33;7:..c.c"
+        "..e.c.c.c.c.3f;7:..30.30..30.30.30.30.30.30.33.1e;7:..3.3.3.33.1b.f.f.1b.33;7:..e.c.c.c.c.c.c.c.3f;7:.....1b.3"
+        "f.3f.33.33.33;7:.....1f.33.33.33.33.33;7:.....1e.33.33.33.33.1e;7:.....1f.33.33.33.1f.3.3.3;7:.....3e.33.33.33"
+        ".3e.30.30.30;7:.....1f.33.3.3.3.3;7:.....1e.33.6.18.33.1e;7:...6.6.1f.6.6.6.36.1c;7:.....33.33.33.33.33.3e;7:."
+        "....33.33.33.1e.1e.c;7:.....33.33.33.3f.3f.12;7:.....33.33.1e.1e.33.33;7:.....33.33.33.33.3e.30.33.1e;7:.....3"
+        "f.30.18.6.3.3f;7:..1c.6.6.c.6.c.6.6.1c;7:..c.c.c.c.c.c.c.c.c;7:..e.18.18.c.18.c.18.18.e;7:..26.3f.19")),
+    "large": (18, ("9:;9:...18.18.18.18.18.18.18...18.18;9:...6c.6c.6c.6c;9:....6c.6c.6c.fe.6c.6c.fe.6c.6c.6c;9:....18.7e.db.1b.1e"
+        ".3c.78.d8.db.7e.18;9:....ce.7b.7b.36.18.18.6c.de.de.73;9:....e.1b.1b.1b.e.ce.7b.33.7b.ce;9:...18.18.18.18;9:.."
+        ".30.18.18.c.c.c.c.c.c.18.18.30;9:...c.18.18.30.30.30.30.30.30.18.18.c;9:......18.db.7e.3c.7e.db.18;9:......18."
+        "18.18.ff.18.18.18;9:............38.38.30.18;9:.........fe;9:............38.38;9:....c0.60.60.30.18.18.c.6.6.3;"
+        "9:....38.6c.c6.c6.c6.c6.c6.c6.6c.38;9:....18.1c.1e.1b.18.18.18.18.18.ff;9:....38.6c.c6.c0.c0.60.30.18.c.fe;9:."
+        "...fe.c0.60.30.38.60.c0.c0.66.3c;9:....60.70.78.6c.66.66.fe.60.60.60;9:....fe.6.6.6.3e.60.c0.c0.66.3c;9:....78"
+        ".c.6.6.3e.66.c6.c6.6c.38;9:....fe.c0.60.60.30.30.18.18.18.18;9:....38.6c.c6.6c.38.6c.c6.c6.6c.38;9:....38.6c.c"
+        "6.c6.ec.f8.c0.c0.60.3c;9:.....38.38....38.38;9:.......38.38....38.38.30.18;9:.....60.30.18.c.6.c.18.30.60;9:.."
+        "......fe...fe;9:.....6.c.18.30.60.30.18.c.6;9:....38.6c.c6.c0.60.30.18.18..18;9:....7c.c6.1b3.1ab.1ab.1ab.1ab."
+        "f3.6.7c;9:....10.38.38.38.6c.7c.6c.c6.c6.c6;9:....7e.c6.c6.c6.7e.c6.c6.c6.c6.7e;9:....78.cc.6.6.6.6.6.6.cc.78;"
+        "9:....3e.66.c6.c6.c6.c6.c6.c6.66.3e;9:....fe.6.6.6.3e.6.6.6.6.fe;9:....fe.6.6.6.3e.6.6.6.6.6;9:....38.6c.c6.6."
+        "6.e6.c6.c6.6c.38;9:....c6.c6.c6.c6.fe.c6.c6.c6.c6.c6;9:....7e.18.18.18.18.18.18.18.18.7e;9:....f0.60.60.60.60."
+        "60.60.66.66.3c;9:....c6.66.36.1e.e.1e.36.66.c6.c6;9:....6.6.6.6.6.6.6.6.6.fe;9:....c6.ee.fe.d6.c6.c6.c6.c6.c6."
+        "c6;9:....c6.c6.ce.de.f6.e6.c6.c6.c6.c6;9:....7c.c6.c6.c6.c6.c6.c6.c6.c6.7c;9:....3e.66.c6.c6.66.3e.6.6.6.6;9:."
+        "...38.6c.c6.c6.c6.c6.c6.f6.6c.f8.180;9:....7e.c6.c6.c6.c6.7e.36.66.c6.c6;9:....7c.c6.6.6.7c.c0.c0.c0.c6.7c;9:."
+        "...7e.18.18.18.18.18.18.18.18.18;9:....c6.c6.c6.c6.c6.c6.c6.c6.6c.38;9:....c6.c6.c6.6c.6c.6c.38.38.38.10;9:..."
+        ".c6.c6.c6.c6.d6.d6.d6.fe.ee.44;9:....c6.c6.6c.38.10.10.38.6c.c6.c6;9:....c3.c3.66.3c.18.18.18.18.18.18;9:....f"
+        "e.c0.c0.60.30.18.c.6.6.fe;9:...7c.c.c.c.c.c.c.c.c.c.c.7c;9:....3.6.6.c.18.18.30.60.60.c0;9:...3c.30.30.30.30.3"
+        "0.30.30.30.30.30.3c;9:....18.3c.66.c3;9:..............ff;9:.c.18.30;9:.......7c.c0.c0.fc.c6.c6.fc;9:....6.6.6."
+        "7e.c6.c6.c6.c6.c6.7e;9:.......7c.c6.6.6.6.c6.7c;9:....c0.c0.c0.fc.c6.c6.c6.c6.c6.fc;9:.......7c.c6.c6.fe.6.c6."
+        "7c;9:....38.6c.6c.c.c.1e.c.c.c.c;9:.......fc.66.66.66.3c.6.7c.c6.c6.7c;9:....6.6.6.7e.c6.c6.c6.c6.c6.c6;9:...."
+        "18.18..1e.18.18.18.18.18.7e;9:....60.60..70.60.60.60.60.60.60.6c.6c.38;9:....6.6.6.66.36.1e.1e.36.66.c6;9:...."
+        "1e.18.18.18.18.18.18.18.18.7e;9:.......7f.db.db.db.db.db.c3;9:.......76.ce.c6.c6.c6.c6.c6;9:.......38.6c.c6.c6"
+        ".c6.6c.38;9:.......3e.66.c6.c6.c6.66.3e.6.6.6;9:.......f8.cc.c6.c6.c6.cc.f8.c0.c0.c0;9:.......76.dc.c.c.c.c.c;"
+        "9:.......7c.c6.6.7c.c0.c6.7c;9:.....18.18.7e.18.18.18.18.d8.70;9:.......c6.c6.c6.c6.c6.c6.fc;9:.......c6.c6.6c"
+        ".6c.38.38.10;9:.......c3.c3.db.db.db.ff.66;9:.......c6.6c.38.10.38.6c.c6;9:.......c6.c6.6c.6c.6c.38.38.18.1a.c"
+        ";9:.......7e.60.30.18.c.6.7e;9:...78.c.c.c.c.6.c.c.c.c.78;9:...18.18.18.18.18.18.18.18.18.18.18.18;9:...e.18.1"
+        "8.18.18.70.18.18.18.18.e;9:....ce.db.73")),
+}
+_GL = {}
+for _z, (_h, _d) in _GLYPHS.items():
+    _GL[_z] = {}
+    for _o, _e in enumerate(_d.split(";")):
+        _a, _r = _e.split(":")
+        _GL[_z][chr(32 + _o)] = (int(_a, 16), [int(v, 16) if v else 0 for v in _r.split(".")] if _r else [])
+
+
 def draw_string(x, y, s, c=(0, 0, 0), size="medium"):
-    f = _FONTS.get(size, _FONTS["medium"])
-    w = f.measure(s)
-    # new text replaces old text on the same line that it overlaps
-    for i in _cv.find_overlapping(x * _S, y * _S, x * _S + w, y * _S + 1):
-        if i in _tbox and _tbox[i][1] == y:
-            _tdel(i)
-    i = _cv.create_text(x * _S, y * _S, text=s, fill=_hex(c), anchor="nw",
-                        tags="txt", font=f)
-    b = (x, y, x + w // _S, y + f.metrics("linespace") // _S)
-    _tbox[i] = b
-    for bx in range(b[0] >> 3, (b[2] >> 3) + 1):
-        for by in range(b[1] >> 3, (b[3] >> 3) + 1):
-            _tcell.setdefault((bx, by), set()).add(i)
+    """Text drawn in pixels (see _GLYPHS), like on the calculator."""
+    G, col = _GL.get(size, _GL["medium"]), _hex(c)
+    for ch in s:
+        a, rows = G.get(ch, G["?"])
+        for j, m in enumerate(rows):
+            yy = y + j
+            if m and 0 <= yy < _H:
+                r, i = _pix[yy], x
+                while m:
+                    if m & 1 and 0 <= i < _W:
+                        r[i] = col
+                    m, i = m >> 1, i + 1
+                _dirty.add(yy)
+        x += a
 
 
 def show_screen():
@@ -157,18 +254,18 @@ def sleep(s):
         time.sleep(0.01)
 
 
-# font -> (digit width, ink top, ink height, letter width), like the
-# calculator measures it. Digits are about 0.72 of the font size tall.
+# font -> (digit width, ink top, ink height, 8's first + last ink column + 1),
+# like the calculator measures it, from the 8's pixels
 FM = {}
-for _z, _f in _FONTS.items():
-    _a = _f.metrics("ascent") / _S
-    FM[_z] = (_f.measure("8888888888") / 10.0 / _S,
-              int(_a - 0.72 * _PX[_z]), int(0.72 * _PX[_z]), 0)
+for _z, _g in _GL.items():
+    _r = _g["8"][1]; _t = [k for k in range(len(_r)) if _r[k]]; _c = [i for i in range(16) if any(v >> i & 1 for v in _r)]
+    FM[_z] = (_g["8"][0], _t[0], _t[-1] - _t[0] + 1, _c[0] + _c[-1] + 1)
 
 
 def tw(s, z):
     """Width of text in calculator pixels."""
-    return _FONTS[z].measure(s) // _S
+    G = _GL[z]
+    return sum(G.get(c, G["?"])[0] for c in s)
 
 
 KEYS = (("ARROWS", "slide tiles"), ("W A S D", "slide tiles"), ("SPACE", "choose"),
@@ -180,6 +277,21 @@ def rect(x, y, w, h, c):
     sp, r = set_pixel, range(max(0, x), min(384, x + w))  # a local name is faster to call
     for j in range(max(0, y), min(192, y + h)):
         for i in r: sp(i, j, c)
+class hub:  # the HOME key (H or Home): in home mode, hide this game until the home screen opens it again, then carry on where it was
+    go = None
+if _HOME:
+    def _go(name):
+        _down.clear(); _root.withdraw(); _root.update(); sys.stdout.write("home\n"); sys.stdout.flush()
+        if sys.stdin.readline().strip() != "open": os._exit(0)  # the home screen has gone
+        _root.deiconify(); _root.lift(); _root.focus_force(); _root.update(); _down.clear(); return 1
+    hub.go = _go
+if _HOME:  # closing the window in home mode: stop the game at its next key read or wait (see _serve)
+    def _stop_if_closed(f):
+        def g(*a):
+            if _closing[0]: raise SystemExit
+            return f(*a)
+        return g
+    getkey, sleep, show_screen = _stop_if_closed(getkey), _stop_if_closed(sleep), _stop_if_closed(show_screen)
 # ===================== game (same as calculator) =====================
 W, H = 384, 192
 TS, GAP, BX, BY = 36, 4, 10, 14
@@ -209,11 +321,10 @@ set_theme(0)
 drawn = [-1] * 20  # value on each tile shown, then the labels and numbers in the 2 stat boxes
 rows = [[r * 4 + c for c in range(4)] for r in range(4)]
 cols = [[r * 4 + c for r in range(4)] for c in range(4)]
-LINES = (rows, [list(reversed(x)) for x in rows], cols, [list(reversed(x)) for x in cols])
+LINES = (rows, [[x[3 - i] for i in range(4)] for x in rows], cols, [[x[3 - i] for i in range(4)] for x in cols])
 DIRS = {23: 0, 71: 0, 25: 1, 73: 1, 14: 2, 62: 2, 34: 3, 82: 3}
 BACK = (64, 22)  # DEL and back keys
 OK = (95, 24)    # EXE and OK
-def corner(j, h): return 2 if j == 0 or j == h - 1 else (1 if j == 1 or j == h - 2 else 0)
 def rbox(x, y, w, h, c, j0=0):  # rounded corners, from row j0 down: the middle, then the columns either side
     rect(x + 2, y + j0, w - 4, h - j0, c)
     for i, k in ((1, 1), (0, 2)): a = max(j0, k); rect(x + i, y + a, 1, h - k - a, c); rect(x + w - 1 - i, y + a, 1, h - k - a, c)
@@ -244,20 +355,7 @@ def scene():  # background and board frame; tiles (with the frame in their round
     rbox(BX, BY, s, s, FRAME)
     back(0, H)
     for i in range(20): drawn[i] = -1
-def back(y0, y1):  # panel background, except inside the stat boxes and the 4 rows of boxes; rows alike go in one block
-    w, R = (PW - 6) // 2, []
-    for y in range(y0, y1):
-        e = (PX - 4, W)
-        if 34 <= y < ROW - 4:
-            k = corner(y - 34, ROW - 38)
-            e = (PX - 4, PX + k, PX + w - k, PX + w + 6 + k, PX + PW - k, W)
-        elif ROW <= y < BOT and (y - ROW) % 26 < 22:
-            k = corner((y - ROW) % 26, 22)
-            e = (PX - 4, PX + k, PX + PW - k, W)
-        if R and R[-1][2] == e: R[-1][1] += 1
-        else: R.append([y, 1, e])
-    for y, n, e in R:
-        for a in range(0, len(e), 2): rect(e[a], y, e[a + 1] - e[a], n, BG)
+def back(y0, y1): rect(PX - 4, y0, W - PX + 4, y1 - y0, BG)  # panel background, the stat boxes and 4 rows of boxes too: they all get drawn next, on top, leaving BG in their round corners (one big block is quicker)
 def clear_panel(y): rect(PX, y, PW, BOT - y, BG)  # boxes from y down; around them is background already
 def stat(k, label, val):  # box with a label and a number; only what changed is redrawn
     w, s, o = (PW - 6) // 2, str(val), drawn[18 + k]
@@ -287,9 +385,9 @@ def msg(a, b, c):  # two lines of info filling rows 1 to 3, down to the board's 
     y += (74 - FM["small"][2]) // 2 - FM["small"][1]
     ctext(PX + PW // 2, y - 9, a, c, "small")
     ctext(PX + PW // 2, y + 9, b, DIM, "small")
-def press(ok):
-    while getkey(): sleep(0.02 * PACE)
-    k = 0
+def press(ok, k=0, n=0):
+    if AGAIN[0]: return ok[0]  # drawing the screen again after the killswitch: no wait
+    while n < 4: n = 0 if getkey() else n + 1; sleep(0.02 * PACE)  # up 4 reads in a row: keys bounce
     while k not in ok: k = getkey()
     return k
 def item(y, s, on):
@@ -377,34 +475,31 @@ def play(fours, best):
         show_screen()
 DEMO = [2, 4, 8, 16, 256, 128, 64, 32, 512, 1024, 2048, 4096, 0, 0, 2, 0]
 def controls():  # each key as keycaps with what it does beside it, then tips
-    rbox(PX, 34, PW, BOT - 34, PANEL)
-    c, m = mix(PANEL, TEXT, 0.15), (14 - FM["small"][2]) // 2 - FM["small"][1]
-    kw = max(sum(tw(k, "small") + 11 for k in s.split()) for s, a in KEYS)
+    f, z = FM["small"], "small"  # the panel box's round corners are background already
+    def sw(s): return 0, tw(s, z) - 1  # (left, width) of the ink of s
+    if "K" not in FM: FM["K"] = [([(k, sw(k)) for k in s.split()], a, sw(a)) for s, a in KEYS], [(t, sw(t)) for t in TIPS]
+    K, T = FM["K"]; kw = max(sum(w + 11 for k, (l, w) in r) for r, a, b in K)  # a cap is ink + 8 wide, then a gap of 3
+    x = x0 = PX + (PW - kw - 6 - max(b[1] for r, a, b in K)) // 2  # centre the whole block
+    rbox(PX, 34, PW, BOT - 34, PANEL); c, m = mix(PANEL, TEXT, 0.15), (14 - f[2]) // 2 - f[1]
     y = 34 + (BOT - 34 - 20 * len(KEYS) - 14 * len(TIPS) - 3) // 2
-    for s, a in KEYS:
-        x = PX + 8
-        for k in s.split():
-            w = tw(k, "small") + 8
-            rbox(x, y, w, 16, mix(c, (0, 0, 0), 0.4))  # darker bottom edge
-            rbox(x, y, w, 14, c)
-            draw_string(x + 4, y + m, k, ACCENT, "small")
-            x += w + 3
-        draw_string(PX + 14 + kw, y + m, a, TEXT, "small")
-        y += 20
+    for r, a, (l, w) in K:
+        for k, (kl, kw2) in r:
+            rbox(x, y, kw2 + 8, 16, mix(c, (0, 0, 0), 0.4)); rbox(x, y, kw2 + 8, 14, c)  # darker bottom edge
+            draw_string(x + 4 - kl, y + m, k, ACCENT, z); x += kw2 + 11
+        draw_string(x0 + kw + 6 - l, y + m, a, TEXT, z); x, y = x0, y + 20
     rect(PX + 12, y, PW - 24, 1, mix(DIM, PANEL, 0.5))
-    for i in range(len(TIPS)): ctext(PX + PW // 2, y + 5 + 14 * i, TIPS[i], DIM, "small")
-    show_screen()
-    press(OK + BACK); back(34, BOT); drawn[16] = drawn[17] = -1  # text may reach the margins
-def main():
+    for i in range(len(T)): draw_string(PX + (PW - T[i][1][1]) // 2 - T[i][1][0], y + 5 + 14 * i, T[i][0], DIM, z)
+    show_screen(); press(OK + BACK)
+def main(K=[0, 0, 0]):  # K: best, last and fours setting, kept for the next time main() runs (from the home screen)
     scene()
-    best, last, sel, fours = 0, 0, 0, 0
+    (best, last, fours), sel = K, 0
     while True:
         show_grid(DEMO)
         hud(best, last, "BEST", "LAST")
         sel = menu(("PLAY", "THEME: " + TN, "CONTROLS", "QUIT"), max(0, sel))
-        if sel in (-1, 3): break
+        if sel in (-1, 3): K[:] = [best, last, fours]; break
         if sel == 1: set_theme((th + 1) % len(THEMES)); scene()
-        elif sel == 2: controls()
+        elif sel == 2: controls(); back(34, BOT); drawn[16] = drawn[17] = -1  # (the controls text may reach the margins)
         else:
             status("New tiles to use?", ACCENT)
             f = menu(("2 ONLY", "2 AND 4", "BACK"), fours)
@@ -413,9 +508,20 @@ def main():
             while again:
                 last, again = play(fours, best)
                 best = max(best, last)
-    rect(BX, BY, 4 * TS + 5 * GAP, 4 * TS + 5 * GAP, BG)  # the board and the boxes: the rest is background
-    rect(PX, 0, PW, BOT, BG)
-    ctext(W // 2, (H - FM["medium"][2]) // 2 - FM["medium"][1], "Thanks for playing!", TEXT, "medium")
-    show_screen()
-    sleep(1.5)
+KILL, LOG, AGAIN, OFF = 74, [], [0, 0], [0]  # killswitch: the x key blacks out the screen until it's pressed again; LOG: (function, slot, arguments) of the calls that drew the screen; AGAIN: redrawing, in a logged call; OFF: reads left till it's let go
+def keep(f, new=0, slot=lambda a: 0, re=0):  # log f's calls, to draw the screen again after the killswitch (with re instead, if given); new: f paints the whole screen, so the log starts over
+    r = re or f
+    def g(*a):  # a call in the same slot as an earlier one paints over it: only the later one is kept; calls made inside it aren't logged
+        if max(AGAIN): return f(*a)
+        s = slot(a); LOG[:] = [] if new else [e for e in LOG if e[0] != r or e[1] != s]; LOG.append((r, s, a)); AGAIN[1] = 1; v = f(*a); AGAIN[1] = 0; return v
+    return g
+def getkey(gk=getkey):  # read the keys; the killswitch is handled here, so the game never sees it
+    k, on, n = gk(), 0, 0; k, on, OFF[0] = (KILL, 2, 0) if k == 12 and hub and hub.go and hub.go(__name__) else (k, on, OFF[0])  # HOME (12): the home screen, if it opened this game; back here, draw it all again
+    if OFF[0]: OFF[0] = 4 if k == KILL else OFF[0] - 1  # still held from bringing the screen back: ignored until 4 reads without it (keys bounce)
+    if k != KILL or OFF[0]: return 0 if k == KILL else k
+    rect(0, 0, W, H, (0, 0, 0)); show_screen()
+    while on < 2: n = n + 1 if (gk() == KILL) == (on == 1) else 0; on, n = (on + 1, 0) if n > 3 else (on, n); sleep(0.02 * PACE)  # let go, then press it again (4 reads in a row: keys bounce)
+    OFF[0] = 4; AGAIN[0] = 1; [f(*a) for f, s, a in LOG]; AGAIN[0] = 0; show_screen(); return 0  # draw the screen again at once
+hud, stat, status, msg = keep(hud, 1, re=lambda *a: show_grid([drawn[:16], scene()][0]) or hud(*a)), keep(stat, 0, lambda a: a[0]), keep(status, 0, lambda a: (a + (0,))[2]), keep(msg)
+item, clear_panel, controls = keep(item, 0, lambda a: a[0]), keep(clear_panel, 0, lambda a: a[0]), keep(controls)  # the draws the killswitch logs (hud: the board first, as it shows now)
 main()

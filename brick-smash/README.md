@@ -53,7 +53,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 
 | File | For | Notes |
 |---|---|---|
-| `bricks.py` | fx-CG100 calculator | Uses only the built-in `casioplot`, `math`, `random`. Under 300 lines for the calculator. |
+| `bricks.py` | fx-CG100 calculator | Uses only the built-in `casioplot`, `math`, `random`. Under 300 lines for the calculator. Needs `gamekit.py` (in the `home` folder) next to it. |
 | `bricks_pc.py` | PC (Windows / Mac / Linux) | Needs only Python 3 with `tkinter`. |
 
 ## Calculator controls
@@ -64,6 +64,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | `OK`, `EXE`, `^` or `8` | Launch the ball |
 | `OK` or `EXE` | Choose in menus, next level |
 | `DEL` | Pause menu (in the main menu: quit) |
+| `×` | Killswitch: the screen goes black at once and the game stops; press `×` again to carry on |
 
 ## PC controls
 
@@ -73,6 +74,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | `Space`, `Enter`, `W` or `Up` | Launch the ball |
 | `Space` or `Enter` | Choose in menus, next level |
 | `Esc` or `Backspace` | Pause menu (in the main menu: quit) |
+| `X` | Killswitch: the screen goes black at once and the game stops; press `X` again to carry on |
 
 Menus: `W`/`S` or the arrow keys to move, `Space` or `Enter` to pick.
 

@@ -26,7 +26,7 @@ When a game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 
 | File | For | Notes |
 |---|---|---|
-| `boom.py` | fx-CG100 calculator | Uses only the built-in `casioplot`, `math`, `random`. Under 300 lines for the calculator. |
+| `boom.py` | fx-CG100 calculator | Uses only the built-in `casioplot`, `math`, `random`. Under 300 lines for the calculator. Needs `gamekit.py` (in the `home` folder) next to it. |
 | `boom_pc.py` | PC (Windows / Mac / Linux) | Needs only Python 3 with `tkinter`. |
 
 ## Calculator controls
@@ -40,6 +40,7 @@ When a game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | `1` | Heavy shell on/off (3 per game) |
 | `OK` or `EXE` | Fire |
 | `DEL` | Pause menu (in the main menu: quit) |
+| `×` | Killswitch: the screen goes black at once and the game stops; press `×` again to carry on |
 
 ## PC controls
 
@@ -52,6 +53,7 @@ When a game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | `1` | Heavy shell on/off |
 | `Space` | Fire |
 | `Esc` or `Backspace` | Pause menu (in the main menu: quit) |
+| `X` | Killswitch: the screen goes black at once and the game stops; press `X` again to carry on |
 
 Menus: `W`/`S` or the arrow keys to move, `Space` or `Enter` to pick.
 

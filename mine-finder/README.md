@@ -40,7 +40,7 @@ When the game ends, pick **PLAY AGAIN** (same level) or **MAIN MENU**.
 
 | File | For | Notes |
 |---|---|---|
-| `mines.py` | fx-CG100 calculator | Uses only the built-in `casioplot` and `random`. Under 300 lines for the calculator. |
+| `mines.py` | fx-CG100 calculator | Uses only the built-in `casioplot` and `random`. Under 300 lines for the calculator. Needs `gamekit.py` (in the `home` folder) next to it. |
 | `mines_pc.py` | PC (Windows / Mac / Linux) | Needs only Python 3 with `tkinter`. |
 
 ## Calculator controls
@@ -52,6 +52,7 @@ When the game ends, pick **PLAY AGAIN** (same level) or **MAIN MENU**.
 | `OK` or `EXE` | Open the cell, choose in menus |
 | `\|<` `>\|` or `5` | Put a flag on the cell, or take it off |
 | `DEL` | Pause menu (in the main menu: quit) |
+| `×` | Killswitch: the screen goes black at once and the game stops; press `×` again to carry on |
 
 ## PC controls
 
@@ -61,5 +62,6 @@ When the game ends, pick **PLAY AGAIN** (same level) or **MAIN MENU**.
 | `Space` or `Enter` | Open the cell, choose in menus |
 | `F`, `Q`, `E` or `Tab` | Put a flag on the cell, or take it off |
 | `Esc` or `Backspace` | Pause menu (in the main menu: quit) |
+| `X` | Killswitch: the screen goes black at once and the game stops; press `X` again to carry on |
 
 See the [main README](../README.md) for how to copy a game to the calculator, run it on PC and change the code.

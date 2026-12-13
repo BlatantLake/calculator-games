@@ -1,41 +1,14 @@
-# SNAKE (fx-CG100) ^ v < > or 8 2 4 6: steer  DEL: pause (in menu: quit)
+# SNAKE (fx-CG100) ^ v < > or 8 2 4 6: steer  DEL: pause (in menu: quit)  x: black screen
 from casioplot import *
+try: import homekey as hub  # homekey.py: the home screen (home.py) shares its font measures and pauses this game when HOME is pressed
+except ImportError: hub = None
 from random import random
-def sleep(s):  # the calculator has no time module, so count instead: it loops ~115000 times a second (measured)
-    for i in range(int(s * 115000)): pass
-def _ink(x, y): return sum(get_pixel(x, y)) < 600
-FM, AW, TL, C = {}, {}, 0, (40, 170, 60)  # font -> (digit width, ink top, ink height, 0) and each character's width, measured once
-for z in ("small", "medium", "large"):
-    clear_screen(); draw_string(0, 0, "8", (0, 0, 0), z); x = 40
-    while x and not [y for y in range(32) if _ink(x, y)]: x -= 1  # the 8's last inked column
-    t = [y for y in range(32) if [i for i in range(x + 1) if _ink(i, y)]]; r, A = [y for y in t if _ink(x, y)][0], {}
-    for c in [chr(i) for i in range(32, 127)]:  # c's width: how far it pushes an 8 drawn after it (row r has ink at its end)
-        draw_string(0, 0, c + "8", (0, 0, 0), z); i = 3 * x + 6
-        while i > x and not _ink(i, r): i -= 1
-        A[c] = i - x; draw_string(0, 0, c + "8", (255, 255, 255), z)  # (drawn again in white to wipe it)
-    AW[z], FM[z] = A, (A["8"], t[0], t[-1] - t[0] + 1, 0)
-    for ch in "-_|":  # TL: a character whose ink is one solid block, so a string of them paints a strip in one go
-        n = AW[z][ch]; clear_screen(); w = sum(get_pixel(383, 0)); set_pixel(383, 191, C); q = tuple(get_pixel(383, 191)); draw_string(0, 0, ch, C, z)
-        P = [(x, y) for y in range(32) for x in range(n + 8) if sum(get_pixel(x, y)) != w]; X, Y = [p[0] for p in P], [p[1] for p in P]
-        if P and len(P) == (max(X) - min(X) + 1) * (max(Y) - min(Y) + 1) and max(X) - min(X) < n and not [p for p in P if tuple(get_pixel(p[0], p[1])) != q]:
-            L, t = max(X) - min(X) + 1, max(Y) - min(Y) + 1; O = list(range(0, n - L, L)) + [n - L]; k = (len(O) + 1) * 768 // t + 384 * min(Y)  # O: passes to cover gaps; k: cost
-            TL = TL if TL and TL[8] <= k else (ch, z, min(X), n, min(Y), t, O, L, k)
-def tw(s, z): A = AW[z]; return sum([A.get(c, A["M"]) for c in s])
+from gamekit import *  # gamekit.py: sleep, the font measures (FM, AW, TL), tw and rect, loaded once for every game and the home screen
+FM = dict(FM)  # this game's own copy, as it adds its keycap sizes
 KEYS = (("^ v < >", "steer"), ("8 2 4 6", "steer"), ("DEL", "pause / quit"))  # keys, what they do
 TIPS = ("Eat the apples to grow. Don't", "hit the walls or yourself.")
 PACE = 0.13  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel
 HELD = 0.0085  # a key read takes ~8.75 ms with no key down but ~0 with one: pad held reads (rd) to match
-def rect(x, y, w, h, c, px=0):  # strips of TL's character (char, font, ink left, width, ink top, rows, passes, ink width) where they fit, pixels for the rest (or px: all)
-    x, y, e, f = max(0, x), max(0, y), min(384, x + w), min(192, y + h)
-    if TL and not px and e - max(x, TL[2]) >= TL[3] and f - max(y, TL[4]) >= TL[5]:
-        s, z, a, n, o, t, O, L, k = TL; rect(x, y, a - x, f - y, c, 1); x = max(x, a)  # (a string can't start left of the screen)
-        m = (e - x) // n; D = [(x - a + d, s * m) for d in O] + [(i - a, s) for i in range(e - L, x + m * n - L, -L)]  # whole strings, then the end
-        for j in list(range(max(y, o), f - t, t)) + [f - t]:
-            for d, S in D: draw_string(d, j - o, S, c, z)
-        f = max(y, o)
-    sp, r = set_pixel, range(x, e)  # a local name is faster to call
-    for j in range(y, f):
-        for i in r: sp(i, j, c)
 # ===================== game (same as PC) =====================
 W, H, PX, PW, BOT, ROW = 384, 192, 188, 188, 182, 82  # screen; menus: panel x and width, window bottom, top button row
 SIZES = (8, 12, 16, 24)  # cell sizes: boards of 48x22, 32x15, 24x11 and 16x7 cells, each filling the screen below the top bar
@@ -47,7 +20,7 @@ DEMO = [(2, 16), (3, 16), (4, 16), (5, 16), (6, 16), (7, 16), (8, 16), (9, 16), 
 COMMON = ("NIGHT 161a2c 262c4a ecf0fc 8c96c3 ffaa3c eb3c46", "PAPER f0eade ded4c6 463a30 78695a b4461e c82828", "WOOD 281e18 403026 f5ecdc bea58c ffbe46 eb3c3c",  # themes, the same in every game: name, BG, PANEL, TEXT, DIM, ACCENT, BAD
     "FOREST 122018 203628 e6f5e8 8caf96 f0c850 eb4646", "OCEAN 0a1e2c 143246 e0f4fa 7eaabe 3cdcd2 ff5a5a", "CANDY fce4ec f0c8d8 782850 a05078 c8326e b41e3c",
     "SUNSET 2a1430 46233f ffe8dc c8968c ff8c50 ff4664", "RETRO 000000 0c1c0c 50ff78 289646 b4ff3c ff5032", "MONO 101010 242424 f0f0f0 969696 f0f0f0 b4b4b4")
-THEMES = ("0e1222 141a30 46be6e 8cf0a0 eb4650 0a0c1a", "ffffff f2ece2 5a963c 2d6e23 c8505a ffffff", "1e160f 261c14 8cbe5a c8e68c e65a46 140e0a",  # this game's own colours, in COMMON's order: board, board 2, body, head, food, eyes
+THEMES = ("0e1222 141a30 46be6e 8cf0a0 eb4650 0a0c1a", "ffffff f2ece2 5a963c 2d6e23 c8505a 141414", "1e160f 261c14 8cbe5a c8e68c e65a46 140e0a",  # this game's own colours, in COMMON's order: board, board 2, body, head, food, eyes
     "0c1810 12221a 8cc83c d2f064 eb4646 08120c", "06182a 0c2236 f0c850 fff08c ff6e6e 04121e", "fff4f8 fce4ec 6ec8a0 3c9670 c8326e ffffff",
     "1e0e24 281430 ffb43c ffe08c ff4664 1e0e24", "000000 061006 32b446 b4ff3c ff5032 000000", "000000 141414 b4b4b4 ffffff 787878 000000")
 def mix(c, d, t): return tuple(int(c[i] + (d[i] - c[i]) * t) for i in range(3))
@@ -58,12 +31,11 @@ def set_theme(n):
     SEL = (20, 20, 20) if sum(ACCENT) > 450 else WHITE  # text on a picked item
 set_theme(0)
 best, SHOWN, BS = [0] * len(SIZES), [0, 0, 0], 0  # best score on each board this session; top bar; the board picked
-def set_size(n):  # cell size, board, top bar height, gap round each part, eye size and spots, apple's rows, draw time in key reads
-    global C, GW, GH, STRIP, GAP, ES, EA, EB, APPLE, SLOW
+def set_size(n):  # cell size, board, top bar height, gap round each part, eye size and spots, apple's rows
+    global C, GW, GH, STRIP, GAP, ES, EA, EB, APPLE
     C = SIZES[n]; GW, GH = W // C, (H - 12) // C; STRIP, GAP, ES, EA = H - GH * C, C // 8, max(1, C // 8), C // 4
     EB, b = C - EA - ES, C - 2 * (C // 8); r = b / 2.0; APPLE = []
     for j in range(b): w = int((r * r - (j + 0.5 - r) ** 2) ** 0.5 + 0.5); APPLE.append((int(r - w + 0.5), j, 2 * w))
-    SLOW = 3 * b * b // 300  # bigger cells take longer to draw: wait that many fewer key reads each step, so the pace stays the same
 set_size(0)
 def rbox(x, y, w, h, c, j0=0):  # rounded corners, from row j0 down: the middle, then the columns either side
     rect(x + 2, y + j0, w - 4, h - j0, c)
@@ -77,13 +49,13 @@ def field(x0, y0, x1, y1):  # the checked board from x0, y0 to x1-1, y1-1, just 
         for y in range(y0, y1, C):
             for x in range(x0 + (1 - k + (y - y0) // C) % 2 * C, x1, 2 * C): rect(x, y, min(C, x1 - x), min(C, y1 - y), FLD[1 - k])
 def under(p): return FLD[(p[0] + p[1]) & 1]  # the board colour of cell p
-def seg(x, y, c): rect(x + GAP, y + GAP, C - 2 * GAP, C - 2 * GAP, c, 1)  # a body part fills a cell but a thin edge (pixels: SLOW keeps the pace)
+def seg(x, y, c): rect(x + GAP, y + GAP, C - 2 * GAP, C - 2 * GAP, c)  # a body part fills a cell but a thin edge (drawing is quick at any cell size: SPEEDS alone sets the pace)
 def link(x, y, d, c):  # the edge of the cell at x, y on side d, which joins it to the next part
-    if d[0]: rect(x + (C - GAP if d[0] > 0 else 0), y + GAP, GAP, C - 2 * GAP, c, 1)
-    else: rect(x + GAP, y + (C - GAP if d[1] > 0 else 0), C - 2 * GAP, GAP, c, 1)
+    if d[0]: rect(x + (C - GAP if d[0] > 0 else 0), y + GAP, GAP, C - 2 * GAP, c)
+    else: rect(x + GAP, y + (C - GAP if d[1] > 0 else 0), C - 2 * GAP, GAP, c)
 def head(x, y, d, c):  # the head, with two eyes looking along d
     seg(x, y, c); f = EB if d[0] + d[1] > 0 else EA
-    for a, b in ((f, EA), (f, EB)) if d[0] else ((EA, f), (EB, f)): rect(x + a, y + b, ES, ES, EYE, 1)
+    for a, b in ((f, EA), (f, EB)) if d[0] else ((EA, f), (EB, f)): rect(x + a, y + b, ES, ES, EYE)
 def food(x, y):  # a round apple in the part's square (so a head covers it), with a shine
     for a, j, w in APPLE: rect(x + GAP + a, y + GAP + j, w, 1, FOOD)
     rect(x + GAP + len(APPLE) // 4, y + GAP + len(APPLE) // 4, ES, ES, mix(FOOD, WHITE, 0.6))
@@ -117,11 +89,9 @@ def stat(k, label, val):
     ctext(x + w // 2, 56, s, TEXT, "medium" if tw(s, "medium") < w - 6 else "small")
 def hud(a, b, la, lb):  # a little board in a window, title and two numbers in boxes; callers fill menu rows 0-3
     set_size(0); clear_screen(); field(8, 10, 180, BOT); snake(DEMO, (1, 0), 8, 10); food(128, 66); set_size(BS)  # drawn at 8 pixels
-    for x, y, w, h in ((0, 0, W, 10), (PX - 4, 10, W - PX + 4, 24), (0, BOT, W, H - BOT), (0, 10, 8, BOT - 10), (180, 10, 8, BOT - 10),
-                       (PX + PW, 34, W - PX - PW, BOT - 34), (279, 34, 6, 44)) + tuple((PX, ROW - 4 + 26 * i, PW, 4) for i in range(4)):
-        rect(x, y, w, h, BG)  # BG around the window and the panel's boxes, then in their round corners
-    for x, y, w, h in ((8, 10, 172, 172), (PX, 34, 91, 44), (285, 34, 91, 44)) + tuple((PX, ROW + 26 * i, PW, 22) for i in range(4)):
-        for j, k in ((0, 2), (1, 1), (h - 2, 1), (h - 1, 2)): rect(x, y + j, k, 1, BG); rect(x + w - k, y + j, k, 1, BG)
+    for x, y, w, h in ((0, 0, W, 10), (0, BOT, W, H - BOT), (0, 10, 8, BOT - 10), (180, 10, W - 180, BOT - 10)):  # (one big block is quicker than strips round the boxes)
+        rect(x, y, w, h, BG)  # BG around the window and all over the panel: its boxes all go on top, leaving BG in their round corners
+    for j, k in ((0, 2), (1, 1), (170, 1), (171, 2)): rect(8, 10 + j, k, 1, BG); rect(180 - k, 10 + j, k, 1, BG)  # the window's round corners
     ctext(PX + PW // 2, 6, "SNAKE", TEXT, fit("SNAKE", PW))
     stat(0, la, a); stat(1, lb, b)
 def status(s, c, r):  # one line of info on row r, in a hollow box the shape of a button
@@ -130,6 +100,7 @@ def status(s, c, r):  # one line of info on row r, in a hollow box the shape of 
     for i, a, e in ((1, 1, 2), (1, 20, 21), (0, 2, 20)): rect(PX + i, y + a, 1, e - a, d); rect(PX + PW - 1 - i, y + a, 1, e - a, d)
     ctext(PX + PW // 2, y + (22 - FM["small"][2]) // 2 - FM["small"][1], s, c, "small")
 def press(ok, k=0, n=0):  # wait for a new press of one of the ok keys
+    if AGAIN[0]: return ok[0]  # drawing the screen again after the killswitch: no wait
     while n < 4: n = 0 if getkey() else n + 1; sleep(0.02 * PACE)  # up 4 reads in a row: keys bounce
     while k not in ok: k = getkey()
     return k
@@ -168,7 +139,7 @@ def place(occ):  # a random empty cell for the food; None when the snake fills t
         if p not in occ: return p
     e = [(x, y) for y in range(GH) for x in range(GW) if (x, y) not in occ]
     return e[int(random() * len(e))]
-def rd(): k = getkey(); k and sleep(HELD); return k  # read the keys; on the calculator a key down reads faster than none, so wait the difference (HELD)
+def rd(g=getkey): k = g(); k and sleep(HELD); return k  # read the keys (g: without the killswitch, unless given); on the calculator a key down reads faster than none, so wait the difference (HELD)
 def steer(k, Q, d, L):  # a newly pressed key queues a turn (not straight back on yourself); DEL is left for the main loop
     if k != L[0] and k not in BACK:
         L[0] = k
@@ -180,13 +151,13 @@ def play(spd, wrap):  # one game; returns 1: crashed, 2: filled the board, 0: qu
     S, d, Q, score = [(GW // 2 - 3 + i, GH // 2) for i in range(3)], (1, 0), [], 0  # S: tail first; Q: turns waiting
     occ = {}
     for p in S: occ[p] = 1
-    f = place(occ); redraw(S, d, f); show_screen(); sleep(0.5); L = [getkey()]  # L: the last key read
+    f = place(occ); again = keep(lambda: redraw(S, d, f), 1); again(); show_screen(); sleep(0.5); L = [getkey()]  # L: the last key read
     while True:
-        for i in range(max(2, max(SPEEDS[spd][2], SPEEDS[spd][1] - score // 5) - SLOW)):  # it speeds up as you eat
-            k = rd()
+        for i in range(max(2, max(SPEEDS[spd][2], SPEEDS[spd][1] - score // 5))):  # it speeds up as you eat
+            k = rd(getkey)  # (the killswitch works here, between steps)
             if k in BACK and k != L[0]:
                 if pause(): return 0
-                redraw(S, d, f); show_screen(); L[0] = getkey()
+                again(); show_screen(); L[0] = getkey()
             steer(k, Q, d, L); sleep(0.008 * PACE)
         if Q: d = Q.pop(0)
         o = S[-1]; h = (o[0] + d[0], o[1] + d[1])
@@ -245,7 +216,19 @@ def main():
             if n == 0:
                 MID = "%s - %s - %s" % (SPEEDS[spd][0], name(), "WRAP" if wrap else "WALLS")
                 while game(spd, wrap): pass
-    for x, y, w, h in ((8, 10, 172, 172), (PX - 4, 0, W - PX + 4, 34), (PX, 34, PW, BOT - 34)): rect(x, y, w, h, BG)
-    ctext(W // 2, (H - FM["medium"][2]) // 2 - FM["medium"][1], "Thanks for playing!", TEXT, "medium")
-    show_screen(); sleep(1.5)
-main()
+KILL, LOG, AGAIN, OFF = 74, [], [0, 0], [0]  # killswitch: the x key blacks out the screen until it's pressed again; LOG: (function, slot, arguments) of the calls that drew the screen; AGAIN: redrawing, in a logged call; OFF: reads left till it's let go
+def keep(f, new=0, slot=lambda a: 0, re=0):  # log f's calls, to draw the screen again after the killswitch (with re instead, if given); new: f paints the whole screen, so the log starts over
+    r = re or f
+    def g(*a):  # a call in the same slot as an earlier one paints over it: only the later one is kept; calls made inside it aren't logged
+        if max(AGAIN): return f(*a)
+        s = slot(a); LOG[:] = [] if new else [e for e in LOG if e[0] != r or e[1] != s]; LOG.append((r, s, a)); AGAIN[1] = 1; v = f(*a); AGAIN[1] = 0; return v
+    return g
+def getkey(gk=getkey):  # read the keys; the killswitch is handled here, so the game never sees it
+    k, on, n = gk(), 0, 0; k, on, OFF[0] = (KILL, 2, 0) if k == 12 and hub and hub.go and hub.go(__name__) else (k, on, OFF[0])  # HOME (12): the home screen, if it opened this game; back here, draw it all again
+    if OFF[0]: OFF[0] = 4 if k == KILL else OFF[0] - 1  # still held from bringing the screen back: ignored until 4 reads without it (keys bounce)
+    if k != KILL or OFF[0]: return 0 if k == KILL else k
+    rect(0, 0, W, H, (0, 0, 0)); show_screen()
+    while on < 2: n = n + 1 if (gk() == KILL) == (on == 1) else 0; on, n = (on + 1, 0) if n > 3 else (on, n); sleep(0.02 * PACE)  # let go, then press it again (4 reads in a row: keys bounce)
+    OFF[0] = 4; AGAIN[0] = 1; [f(*a) for f, s, a in LOG]; AGAIN[0] = 0; show_screen(); return 0  # draw the screen again at once
+hud, stat, status, item, controls = keep(hud, 1), keep(stat, 0, lambda a: a[0]), keep(status, 0, lambda a: a[2]), keep(item, 0, lambda a: a[0]), keep(controls)  # the draws the killswitch logs
+if not (hub and hub.go): main()  # (opened from the home screen, it calls main() itself)

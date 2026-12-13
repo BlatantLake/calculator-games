@@ -32,7 +32,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 
 | File | For | Notes |
 |---|---|---|
-| `slide.py` | fx-CG100 calculator | Uses only the built-in `casioplot` and `random`. Under 300 lines for the calculator. |
+| `slide.py` | fx-CG100 calculator | Uses only the built-in `casioplot` and `random`. Under 300 lines for the calculator. Needs `gamekit.py` (in the `home` folder) next to it. |
 | `slide_pc.py` | PC (Windows / Mac / Linux) | Needs only Python 3 with `tkinter`. |
 
 ## Calculator controls
@@ -43,6 +43,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | `4` `6` `8` `2` | Slide the tiles (left, right, up, down) |
 | `OK` or `EXE` | Choose in menus |
 | `DEL` | Pause menu (in the main menu: quit) |
+| `×` | Killswitch: the screen goes black at once and the game stops; press `×` again to carry on |
 
 ## PC controls
 
@@ -51,5 +52,6 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | Arrow keys or `W` `A` `S` `D` | Slide the tiles |
 | `Space` or `Enter` | Choose in menus |
 | `Esc` or `Backspace` | Pause menu (in the main menu: quit) |
+| `X` | Killswitch: the screen goes black at once and the game stops; press `X` again to carry on |
 
 See the [main README](../README.md) for how to copy a game to the calculator, run it on PC and change the code.

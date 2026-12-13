@@ -75,7 +75,7 @@ KB = ('/atom/atoms/=An atom is the smallest bit of an element: a nucleus of prot
     '/prime/prime number/prime numbers/primes/=A prime number has exactly two factors, 1 and itself: 2, 3, 5, 7, 11, 13... 2 is the only even prime. Try: is 97 prime',
     '/integer/integers/=Integers are whole numbers, including negatives and zero: ..., -2, -1, 0, 1, 2, ...', '/fraction/fractions/=A fraction is part of a whole: numerator (top) over denominator (bottom). To add, make the bottoms the same first.',
     '/decimal/decimals/=Decimals use place value after the point: 0.1 is a tenth, 0.01 a hundredth.', '/percentage/percent/percentages/=Percent means out of 100. To find 20% of 50: 0.2 x 50 = 10. Try: 20% of 50',
-    '/ratio/ratios/=A ratio compares amounts, like 2:3. To share 50 in 2:3, split it into 5 parts of 10: 20 and 30.', '/algebra/=Algebra uses letters for unknown numbers, like 2x + 3 = 11, so you can solve for them. Try: solve 2x+3=11',
+    '/ratio/ratios/=A ratio compares amounts, like 2:3. To share 50 in 2:3, split it into 5 parts of 10: 20 and 30.', '/x/unknown/letter/algebra/=Algebra uses letters for unknown numbers, like 2x + 3 = 11, so you can solve for them. Try: solve 2x+3=11',
     '/equation/equations/=An equation says two things are equal, like 2x + 3 = 11. Do the same to both sides to solve it.', '/variable/variables/=A variable is a letter standing for a number that can change or is unknown, like x.',
     '/function/functions/=A function turns each input into one output, like f(x) = 2x + 1.', '/pythagoras/pythagoras theorem/pythagorean theorem/=In a right-angled triangle, a^2 + b^2 = c^2, where c is the longest side (hypotenuse). E.g. 3, 4, 5.',
     '/triangle/triangles/=A triangle has 3 sides and its angles add up to 180 degrees. Area = 1/2 x base x height.', '/circle/circles/=For a circle of radius r: area = pi r^2, circumference = 2 pi r. The diameter is 2r.',
@@ -92,7 +92,7 @@ KB = ('/atom/atoms/=An atom is the smallest bit of an element: a nucleus of prot
     '/fibonacci/=The Fibonacci sequence: 1, 1, 2, 3, 5, 8, 13, 21... each number is the sum of the two before it.', "/infinity/=Infinity is the idea of something without end. It isn't a number, and some infinities are bigger than others!",
     "/zero/=Zero was developed as a number in India around 500 AD. You can't divide by it.", '/matrix/matrices/=A matrix is a grid of numbers in rows and columns, used for transformations and solving systems of equations.',
     '/vector/vectors/=A vector has both size and direction, like velocity or force. Written as arrows or columns of numbers.',
-    '/trigonometry/trig/sohcahtoa/sine/cosine/tangent/=SOHCAHTOA: sin = opposite/hypotenuse, cos = adjacent/hypotenuse, tan = opposite/adjacent. Try: sin(pi/6)',
+    '/trigonometry/trig/sohcahtoa/sine/cosine/tangent/sin/cos/tan/=SOHCAHTOA: sin = opposite/hypotenuse, cos = adjacent/hypotenuse, tan = opposite/adjacent. Try: sin 30 (in degrees)',
     '/quadratic/quadratic formula/quadratics/=For ax^2 + bx + c = 0: x = (-b +/- sqrt(b^2 - 4ac)) / 2a. Try: solve x^2-5x+6=0', '/gradient/slope/=Gradient = change in y / change in x. In y = mx + c, m is the gradient and c the y-intercept.',
     '/standard deviation/=Standard deviation measures how spread out data is from the mean. Small = close together.', '/binary/=Binary is base 2, using only 0 and 1. Computers store everything in binary. Try: 10 in binary',
     '/hexadecimal/hex/=Hexadecimal is base 16: 0-9 then A-F. FF = 255. Try: 255 in hex', "/even/odd/even number/odd number/=Even numbers divide by 2 exactly (0, 2, 4...); odd numbers don't (1, 3, 5...).",
@@ -213,7 +213,7 @@ CAPS = ('afghanistan:Kabul', 'argentina:Buenos Aires', 'australia:Canberra', 'au
     "tonga:Nuku'alofa")
 # TALK: triggers (; between, matched as whole words, =text: the whole message) | replies (@name: an action, {n}: ", Name" if known)
 TALK = ("hi;hello;hey;hiya;howdy;yo;greetings;good morning;good afternoon;good evening;what is up|Hi{n}! What's up?|Hello{n}! What can I do for you?|Hey{n}! Ask me anything, or type help.",
-    'how are you;how is it going;how are you doing;how you doing;how are things;are you ok;you ok;how have you been;how is your day|Running at full speed (for a calculator){n}. How about you?|Pretty good, thanks! My batteries feel great. You?',
+    'how are you;how do you do;how is it going;how you doing;how are things;are you ok;you ok;how have you been;how is your day|Running at full speed (for a calculator){n}. How about you?|Pretty good, thanks! My batteries feel great. You?',
     '=good;=great;=fine;=ok good;=not bad;i am good;i am fine;i am great;i am ok;i am well;i am alright;doing well;doing good;pretty good;all good|Glad to hear it{n}! Anything I can help with?|Nice! Want a joke, a fact, or some maths?',
     "=bad;=sad;=not good;=not great;i am sad;i am not ok;i feel bad;feel sad;bad day;i am upset;depressed;lonely;stressed;anxious;worried;i am scared;upset|Sorry you're feeling that way{n}.",
     'who are you;what are you;your name;are you claude;are you real;are you ai;are you an ai;are you a robot;are you human;are you a bot;are you an llm;are you a language model;are you chatgpt;introduce yourself|@whoami',
@@ -247,7 +247,7 @@ TALK = ("hi;hello;hey;hiya;howdy;yo;greetings;good morning;good afternoon;good e
     'what do i like;my favourite things|@mylikes', 'what should i play;what to play;recommend a game;play a game;a game;games;game|@game', 'joke;tell me a joke;make me laugh;funny;another joke;something funny|@joke',
     'fact;fun fact;tell me something;something interesting;another fact;random fact|@fact', 'riddle;riddles;give me a riddle;another riddle|@riddle', 'quiz;trivia;test me;quiz me;question for me|@quiz',
     'guess;guessing game;number game;guess the number|@guess', 'rps;rock paper scissors|Say rock, paper or scissors!', 'flip;coin;flip a coin;heads or tails|@coin', 'roll;dice;die;roll a dice;roll a die|@dice',
-    'more;tell me more;go on;and;continue;keep going;what else|@more')
+    'more;tell me more;go on;=and;=and then;continue;keep going;what else|@more')
 JOKES = ("Why was the equals sign so humble? It knew it wasn't less than or greater than anyone.", "I'd tell you a chemistry joke, but I know I wouldn't get a reaction.", "Parallel lines have so much in common. It's a shame they'll never meet.",
     'Why is six afraid of seven? Because seven ate nine.', "What do you call a number that can't keep still? A roamin' numeral.", "I have a joke about infinity, but it doesn't have an end.", 'Why do plants hate maths? It gives them square roots.',
     "There are 10 kinds of people: those who understand binary and those who don't.", 'Why did the student eat his homework? The teacher said it was a piece of cake.', 'What did the zero say to the eight? Nice belt!',
@@ -278,7 +278,10 @@ BALL = ('Yes, definitely!', 'It is certain.', 'Most likely.', 'Ask again later.'
 GAMES = ('BLOCK PACK:fit blocks on a 9x9 board and clear rows', 'BOOM VALLEY:an artillery duel across the hills', 'BRICK SMASH:smash every brick with the ball', 'CHESS:with a CPU that thinks 3 moves ahead', 'MOON DROP:land gently on the moon',
     'MINE FINDER:find the mines', 'NUMBER SLIDE:join tiles to reach 2048', 'PADDLE BALL:the classic bat and ball game', 'SNAKE:eat the apples and grow')
 # HELP: lines of the help text
-HELP = ('I can:', '- do maths: 2(3+4)^2, 5 plus 3, 20% of 80, sqrt(2)', '- solve x: solve x^2-5x+6=0', '- factor 360, is 97 prime, 10 in binary, average 3 4 5', '- convert: 5 km to mi, 100 f to c',
+HELP = ('I can:', '- do maths: 2(3+4)^2, 5 plus 3, 20% of 80, 2/3+1/4, sin 30 (degrees), log 100, 5!, 10C3, cbrt 27, ans*2, standard form 45000',
+    '- algebra: expand (x+3)(x-2), factorise x^2+5x+6, solve 5(x-1)=2x+7, solve x^2-5x+3=0, solve 2x+y=7, x-y=2, complete the square x^2+6x+5',
+    '- surds: simplify sqrt72, sqrt50+sqrt18, rationalise 3/(2+sqrt3)', '- factor 360, hcf of 12 and 18, lcm 4 6, is 97 prime, 10 in binary, average 3 4 5',
+    '- convert: 5 km to mi, 100 f to c', '- Spanish: translate hello to spanish, what does gato mean', '- catalog: a menu of accents, functions and symbols',
     '- explain things: what is gravity, who was newton, capital of japan', '- jokes, facts, riddles, a quiz, stories, poems', '- games: guess, rps, flip, roll 2d6',
     '- word guessing: babble about space, continue the moon is, next word the sun', '- chat: tell me your name, what you like, or remember something',
     'Type bye to stop.')

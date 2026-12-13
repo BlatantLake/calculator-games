@@ -54,7 +54,7 @@ After a crash, the screen tells you why. Pick **PLAY AGAIN** or **MAIN MENU**.
 
 | File | For | Notes |
 |---|---|---|
-| `lander.py` | fx-CG100 calculator | Uses only the built-in `casioplot`, `math`, `random`. Under 300 lines for the calculator. |
+| `lander.py` | fx-CG100 calculator | Uses only the built-in `casioplot`, `math`, `random`. Under 300 lines for the calculator. Needs `gamekit.py` (in the `home` folder) next to it. |
 | `lander_pc.py` | PC (Windows / Mac / Linux) | Needs only Python 3 with `tkinter`. |
 
 ## Calculator controls
@@ -66,6 +66,7 @@ After a crash, the screen tells you why. Pick **PLAY AGAIN** or **MAIN MENU**.
 | `7` / `9` | Fire the engine and turn left / right together (hold) |
 | `OK` or `EXE` | Choose in menus, next landing |
 | `DEL` | Pause menu (in the main menu: quit) |
+| `×` | Killswitch: the screen goes black at once and the game stops; press `×` again to carry on |
 
 The calculator reads one key at a time, so use `7` and `9` when you need the engine and a turn at once.
 
@@ -78,6 +79,7 @@ The calculator reads one key at a time, so use `7` and `9` when you need the eng
 | `W` + `A` / `W` + `D` | Fire the engine while turning |
 | `Space` or `Enter` | Choose in menus, next landing |
 | `Esc` or `Backspace` | Pause menu (in the main menu: quit) |
+| `X` | Killswitch: the screen goes black at once and the game stops; press `X` again to carry on |
 
 Menus: `W`/`S` or the arrow keys to move, `Space` or `Enter` to pick.
 

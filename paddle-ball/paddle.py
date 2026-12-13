@@ -1,43 +1,17 @@
-# PADDLE BALL (fx-CG100) ^/v or 8/2: move your paddle  2 players: SHIFT/0 left, TOOLS/EXE right  DEL: pause (in menu: quit)
+# PADDLE BALL (fx-CG100) ^/v or 8/2: move your paddle  2 players: SHIFT/0 left, TOOLS/EXE right  DEL: pause (in menu: quit)  x: black screen
 from casioplot import *
+try: import homekey as hub  # homekey.py: the home screen (home.py) shares its font measures and pauses this game when HOME is pressed
+except ImportError: hub = None
 from math import sin, cos
 from random import random
-def sleep(s):  # the calculator has no time module, so count instead: it loops ~115000 times a second (measured)
-    for i in range(int(s * 115000)): pass
-def _ink(x, y): return sum(get_pixel(x, y)) < 600
-FM, AW, TL, C = {}, {}, 0, (40, 170, 60)  # font -> (digit width, ink top, ink height, 0) and each character's width, measured once
-for z in ("small", "medium", "large"):
-    clear_screen(); draw_string(0, 0, "8", (0, 0, 0), z); x = 40
-    while x and not [y for y in range(32) if _ink(x, y)]: x -= 1  # the 8's last inked column
-    t = [y for y in range(32) if [i for i in range(x + 1) if _ink(i, y)]]; r, A = [y for y in t if _ink(x, y)][0], {}
-    for c in [chr(i) for i in range(32, 127)]:  # c's width: how far it pushes an 8 drawn after it (row r has ink at its end)
-        draw_string(0, 0, c + "8", (0, 0, 0), z); i = 3 * x + 6
-        while i > x and not _ink(i, r): i -= 1
-        A[c] = i - x; draw_string(0, 0, c + "8", (255, 255, 255), z)  # (drawn again in white to wipe it)
-    AW[z], FM[z] = A, (A["8"], t[0], t[-1] - t[0] + 1, 0)
-    for ch in "-_|":  # TL: a character whose ink is one solid block, so a string of them paints a strip in one go
-        n = AW[z][ch]; clear_screen(); w = sum(get_pixel(383, 0)); set_pixel(383, 191, C); q = tuple(get_pixel(383, 191)); draw_string(0, 0, ch, C, z)
-        P = [(x, y) for y in range(32) for x in range(n + 8) if sum(get_pixel(x, y)) != w]; X, Y = [p[0] for p in P], [p[1] for p in P]
-        if P and len(P) == (max(X) - min(X) + 1) * (max(Y) - min(Y) + 1) and max(X) - min(X) < n and not [p for p in P if tuple(get_pixel(p[0], p[1])) != q]:
-            L, t = max(X) - min(X) + 1, max(Y) - min(Y) + 1; O = list(range(0, n - L, L)) + [n - L]; k = (len(O) + 1) * 768 // t + 384 * min(Y)  # O: passes to cover gaps; k: cost
-            TL = TL if TL and TL[8] <= k else (ch, z, min(X), n, min(Y), t, O, L, k)
-def tw(s, z): A = AW[z]; return sum([A.get(c, A["M"]) for c in s])
+from gamekit import *  # gamekit.py: sleep, the font measures (FM, AW, TL), tw and rect, loaded once for every game and the home screen
+FM = dict(FM)  # this game's own copy, as it adds its keycap sizes
 KEYS = (("^ v 8 2", "move paddle"), ("SHIFT 0", "2P: left paddle"), ("TOOLS EXE", "2P: right paddle"),
         ("DEL", "pause / quit"))  # keys, what they do
 TIPS = ("Where the ball hits the paddle", "sets the angle it flies off at.")
 PACE = 0.13  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel
+TICK = 0.01  # the wait after each frame of play (times PACE): raise it to slow the game down, lower it to speed it up
 HELD = 0.0085  # a key read takes ~8.75 ms with no key down but ~0 with one: pad held reads (rd) to match
-def rect(x, y, w, h, c, px=0):  # strips of TL's character (char, font, ink left, width, ink top, rows, passes, ink width) where they fit, pixels for the rest (or px: all)
-    x, y, e, f = max(0, x), max(0, y), min(384, x + w), min(192, y + h)
-    if TL and not px and e - max(x, TL[2]) >= TL[3] and f - max(y, TL[4]) >= TL[5]:
-        s, z, a, n, o, t, O, L, k = TL; rect(x, y, a - x, f - y, c, 1); x = max(x, a)  # (a string can't start left of the screen)
-        m = (e - x) // n; D = [(x - a + d, s * m) for d in O] + [(i - a, s) for i in range(e - L, x + m * n - L, -L)]  # whole strings, then the end
-        for j in list(range(max(y, o), f - t, t)) + [f - t]:
-            for d, S in D: draw_string(d, j - o, S, c, z)
-        f = max(y, o)
-    sp, r = set_pixel, range(x, e)  # a local name is faster to call
-    for j in range(y, f):
-        for i in r: sp(i, j, c)
 # ===================== game (same as PC) =====================
 W, H, PX, PW, BOT, ROW = 384, 192, 188, 188, 182, 82  # screen; menus: panel x and width, window bottom, top button row
 STRIP, PH, NX, WIN = 14, 32, 191, 7  # top bar height, paddle height, net's left column, points to win
@@ -102,11 +76,9 @@ def stat(k, label, val):
     ctext(x + w // 2, 56, s, TEXT, "medium" if tw(s, "medium") < w - 6 else "small")
 def hud(a, b, la, lb):  # a little court in a window, title and two numbers in boxes; callers fill menu rows 0-3
     clear_screen(); scene(8, 180, 10, BOT, 93); paddle(16, -1, 50, PADC[0]); paddle(168, -1, 112, PADC[1]); ball(0, (128, 76))
-    for x, y, w, h in ((0, 0, W, 10), (PX - 4, 10, W - PX + 4, 24), (0, BOT, W, H - BOT), (0, 10, 8, BOT - 10), (180, 10, 8, BOT - 10),
-                       (PX + PW, 34, W - PX - PW, BOT - 34), (279, 34, 6, 44)) + tuple((PX, ROW - 4 + 26 * i, PW, 4) for i in range(4)):
-        rect(x, y, w, h, BG)  # BG around the window and the panel's boxes, then in their round corners
-    for x, y, w, h in ((8, 10, 172, 172), (PX, 34, 91, 44), (285, 34, 91, 44)) + tuple((PX, ROW + 26 * i, PW, 22) for i in range(4)):
-        for j, k in ((0, 2), (1, 1), (h - 2, 1), (h - 1, 2)): rect(x, y + j, k, 1, BG); rect(x + w - k, y + j, k, 1, BG)
+    for x, y, w, h in ((0, 0, W, 10), (0, BOT, W, H - BOT), (0, 10, 8, BOT - 10), (180, 10, W - 180, BOT - 10)):  # (one big block is quicker than strips round the boxes)
+        rect(x, y, w, h, BG)  # BG around the window and all over the panel: its boxes all go on top, leaving BG in their round corners
+    for j, k in ((0, 2), (1, 1), (170, 1), (171, 2)): rect(8, 10 + j, k, 1, BG); rect(180 - k, 10 + j, k, 1, BG)  # the window's round corners
     ctext(PX + PW // 2, 6, "PADDLE BALL", TEXT, fit("PADDLE BALL", PW))
     stat(0, la, a); stat(1, lb, b)
 def status(s, c, r):  # one line of info on row r, in a hollow box the shape of a button
@@ -116,6 +88,7 @@ def status(s, c, r):  # one line of info on row r, in a hollow box the shape of 
     ctext(PX + PW // 2, y + (22 - FM["small"][2]) // 2 - FM["small"][1], s, c, "small")
 def rd(): k = getkey(); k and sleep(HELD); return k  # read the keys; on the calculator a key down reads faster than none, so wait the difference (HELD)
 def press(ok, k=0, n=0):  # wait for a new press of one of the ok keys
+    if AGAIN[0]: return ok[0]  # drawing the screen again after the killswitch: no wait
     while n < 4: n = 0 if getkey() else n + 1; sleep(0.02 * PACE)  # up 4 reads in a row: keys bounce
     while k not in ok: k = getkey()
     return k
@@ -198,7 +171,7 @@ def play(cpu):  # one game, first to WIN points; cpu: CPU level for the right pa
                 srv, fx, fy, vx, vy, t, spd = 1 - w, NX - 1.5, 60 + random() * 80, 0.0, 0.0, 0, 0
         n = (int(fx), int(fy))
         if n != ob: ball(ob, n); ob = n
-        show_screen(); sleep(0.01 * PACE)
+        show_screen(); sleep(TICK * PACE)
 def pause():  # returns True to leave the game
     sel = 0
     while True:
@@ -229,7 +202,19 @@ def main():
             if n >= 0:
                 cs, c = n, (n if n < 3 else -1); mode(c)
                 while game(c): pass
-    for x, y, w, h in ((8, 10, 172, 172), (PX - 4, 0, W - PX + 4, 34), (PX, 34, PW, BOT - 34)): rect(x, y, w, h, BG)
-    ctext(W // 2, (H - FM["medium"][2]) // 2 - FM["medium"][1], "Thanks for playing!", TEXT, "medium")
-    show_screen(); sleep(1.5)
-main()
+KILL, LOG, AGAIN, OFF = 74, [], [0, 0], [0]  # killswitch: the x key blacks out the screen until it's pressed again; LOG: (function, slot, arguments) of the calls that drew the screen; AGAIN: redrawing, in a logged call; OFF: reads left till it's let go
+def keep(f, new=0, slot=lambda a: 0, re=0):  # log f's calls, to draw the screen again after the killswitch (with re instead, if given); new: f paints the whole screen, so the log starts over
+    r = re or f
+    def g(*a):  # a call in the same slot as an earlier one paints over it: only the later one is kept; calls made inside it aren't logged
+        if max(AGAIN): return f(*a)
+        s = slot(a); LOG[:] = [] if new else [e for e in LOG if e[0] != r or e[1] != s]; LOG.append((r, s, a)); AGAIN[1] = 1; v = f(*a); AGAIN[1] = 0; return v
+    return g
+def getkey(gk=getkey):  # read the keys; the killswitch is handled here, so the game never sees it
+    k, on, n = gk(), 0, 0; k, on, OFF[0] = (KILL, 2, 0) if k == 12 and hub and hub.go and hub.go(__name__) else (k, on, OFF[0])  # HOME (12): the home screen, if it opened this game; back here, draw it all again
+    if OFF[0]: OFF[0] = 4 if k == KILL else OFF[0] - 1  # still held from bringing the screen back: ignored until 4 reads without it (keys bounce)
+    if k != KILL or OFF[0]: return 0 if k == KILL else k
+    rect(0, 0, W, H, (0, 0, 0)); show_screen()
+    while on < 2: n = n + 1 if (gk() == KILL) == (on == 1) else 0; on, n = (on + 1, 0) if n > 3 else (on, n); sleep(0.02 * PACE)  # let go, then press it again (4 reads in a row: keys bounce)
+    OFF[0] = 4; AGAIN[0] = 1; [f(*a) for f, s, a in LOG]; AGAIN[0] = 0; show_screen(); return 0  # draw the screen again at once
+redraw, hud, ball, status, item, controls = keep(redraw, 1), keep(hud, 1), keep(ball, re=lambda o, n: ball(0, n)), keep(status, 0, lambda a: a[2]), keep(item, 0, lambda a: a[0]), keep(controls)  # the draws the killswitch logs
+if not (hub and hub.go): main()  # (opened from the home screen, it calls main() itself)

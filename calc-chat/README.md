@@ -6,18 +6,42 @@ A tiny offline chat helper for the **Casio fx-CG100** graphing calculator. It is
 
 | File | What it is |
 |---|---|
-| `chat.py` | The chat program. It runs in the calculator's Python Shell, and also in a terminal on PC. |
+| `chat.py` | The chat program. On the calculator it uses `chatui.py`'s screen (without it, it runs in the Python Shell); it also runs in a terminal on PC. |
+| `chatui.py` | The calculator's chat screen: the chat above, the line you type at the bottom, the calculator's keys (letters, maths keys, the CATALOG) and the home screen's `HOME` key. |
+| `mathui.py` | Draws the maths in replies like a textbook, on the calculator and on PC: a square-root sign over its number, raised powers (`x²`, `10⁴`), `×`, `±`, `π`, and short fractions like `11/12` stacked. Without it, maths shows as plain text (`6sqrt2`, `x^2`). |
 | `brain.py` | Finds the topic that best fits a question, and the next-word guesser behind `babble`. |
+| `alg.py` | Maths, loaded when a message has a number: exact algebra (expand, factorise, solve linear/quadratic/simultaneous, complete the square), surds, fractions, prime factors, HCF/LCM, and the calculator's functions (trig in degrees, log, 5!, 10C3, cbrt, standard form). Without it, chat does plain maths only. |
+| `alg2.py` | More maths for `alg.py`: percentages (increase 80 by 15%, 3/4 as a percentage, 45% as a fraction), mod, factors of 24, cube root of 64, areas and volumes (area of a circle with radius 5), mixed numbers (3 1/2), 1e5, two-letter difference of two squares, and Syntax ERROR for things like `2+`. |
 | `know.py` | Its knowledge: about 260 topics, world capitals, chat replies, jokes, riddles, quiz questions and more. |
+| `cat.py` | The **CATALOG** (accents, functions, symbols to pick), the `n~`-style accent shortcuts, and the door to the translator. |
+| `idx.py`, `bio.py`, `bio2.py`, `chem.py`, `chem2.py`, `phys.py`, `phys2.py`, `maths.py`, `geo.py`, `stats.py` | A GCSE dictionary: about 870 terms in biology, chemistry, physics, maths, geography and statistics, with short definitions and the key equations. `idx.py` lists every key word and loads just the one subject file that holds the answer, then frees it. |
+| `tr.py`, `es1.py`-`es4.py` | Spanish <-> English: the translator and about 1,600 GCSE words and phrases, loaded only when you ask for a translation. |
 | `chat_pc.py` | The PC version: the same chat in its own window. Needs only Python 3 with `tkinter`. |
 
 ## Running it
 
-**Calculator:** copy `chat.py`, `know.py` and `brain.py` onto the calculator, in the same place. Open the **Python** app, pick `chat.py` and run it. Type a message at the `>` prompt and press **EXE**. Use **SHIFT** then **ALPHA** to lock the letter keys while you type words.
+**Calculator:** copy `chat.py`, `chatui.py`, `mathui.py`, `know.py`, `brain.py`, `alg.py`, `alg2.py`, `cat.py`, `tr.py`, `es1.py` to `es4.py`, and `idx.py` with its subject files (`bio.py`, `bio2.py`, `chem.py`, `chem2.py`, `phys.py`, `phys2.py`, `maths.py`, `geo.py`, `stats.py`) onto the calculator, in the same place. Open the **Python** app, pick `chat.py` and run it (or open **Calc Chat** from the [home screen](../home/)). The chat fills the screen and you type on the calculator's own keys, on the line at the bottom:
 
-`chat.py` loads `know.py` and `brain.py` with imports, which the Python app supports. If `know.py` is missing (or the calculator runs out of memory loading it), Calc Chat still starts, says "know.py is missing, so I know less", and can still do maths, units, jokes and games. Without `brain.py` it still answers `what is ...` questions, but can't find topics from other wording or babble. To check the import on its own, open the Shell and type `import know` and then `len(know.KB)`, which should show `259`.
+| Key | What it does |
+|---|---|
+| Letter keys | Type the orange letter on the key (A on `x`, up to Z on `0`; `.` is a space). The chat starts in letter mode: **ABC** shows top right. |
+| `ALPHA` | Swap between letters (**ABC**) and numbers and maths (**123**) |
+| `0`-`9` `.` `+` `-` `×` `÷` (in **123** mode) | Type that character |
+| Maths keys (in **123** mode) | `x`, the fraction key (`/`), `√` (`sqrt(`), the power key (`^`), `x²` (`^2`), `e^` (`exp(`), `,`, `sin` `cos` `tan`, `(` `)`, `×10^x` (`*10^`) and `FORMAT` (`ans`, the orange Ans on it). Brackets you leave open are closed when you send. |
+| `SHIFT`, then a key | The key's green function: `log(` on `x²` and the power key, `ln(` on `e^`, `cbrt(` on `√`, `asin(` `acos(` `atan(` on `sin` `cos` `tan`, `pi` on `7`, `=` on `(`, `:` on `,`, `[` `]` on `4` `5`. On a letter key with no green function, a capital letter. **SHIFT** shows top right until the next key. |
+| `CATALOG` (or `TOOLS`, `VARIABLE`) | Open the catalog: **Accents** (`n~` `a'` `??` and so on, which become ñ á ¿ when you send, as the calculator's screen can only draw plain letters), **Functions** and **Symbols** (`?` `!` `=` `'` and more). The arrows pick (going past the edge moves to the next section), `OK` or `EXE` types it, and `DEL`, `BACK` or `CATALOG` closes it. |
+| `^` (up arrow) | Bring back your last message to send again or change |
+| `DEL` (or `BACK`) | Delete the last character. On an empty line, it leaves the chat (from the home screen, back to it). Right after you delete the last letter, one more press does nothing, so clearing a line can't throw you out. |
+| `EXE` (or `OK`) | Send the message |
+| `HOME` (opened from the home screen) | Show the home screen; the chat waits, and opening Calc Chat again carries on. Sending `home` does the same. |
+| `HOME` (run on its own) | Leave the chat. |
+| `AC` | Stop. Opened from the home screen, this goes back to the Shell; type `R()` and press `EXE` to come back. |
 
-**PC:** run `python3 calc-chat/chat_pc.py`. Type in the box at the bottom of the window and press **Enter**. Your messages show in orange. Saying **bye** or closing the window stops it. To chat in a terminal instead, run `python3 calc-chat/chat.py`.
+Send **bye** (or `quit`) to end the chat: from the home screen, that goes back to it. If a letter key types the wrong letter, or `SHIFT` and `ALPHA` (or `CATALOG`) do the wrong thing on your calculator, run `keytest.py` (in the home folder) and send the codes, so the letters can be matched up. Without `chatui.py`, the chat runs in the Shell instead: type at the `>` prompt and press **EXE** (**SHIFT** then **ALPHA** locks the letter keys).
+
+`chat.py` loads `know.py`, `brain.py` and `cat.py` with imports, which the Python app supports. So that the chat opens quickly, the screen comes up first and they load a moment later, as soon as no key is down (**loading** shows top right). If you start typing straight away, your first message loads them instead, so its reply takes a little longer. If `know.py` is missing (or the calculator runs out of memory loading it), Calc Chat still starts, says "know.py is missing, so I know less", and can still do maths, units, jokes and games. Without `brain.py` it still answers `what is ...` questions, but can't find topics from other wording or babble. To check the import on its own, open the Shell and type `import know` and then `len(know.KB)`, which should show `259`.
+
+**PC:** run `python3 calc-chat/chat_pc.py`. Type in the box at the bottom of the window and press **Enter**. Your messages show in orange. Saying **bye** or closing the window stops it. Opened from the home screen, **Esc** or sending `home` goes back to it. To chat in a terminal instead, run `python3 calc-chat/chat.py`.
 
 Type **help** to see what it can do, and **bye** to stop.
 
@@ -36,13 +60,18 @@ If the replies wrap in the middle of words on your screen, change `COLS` at the 
 
 | Type | It does |
 |---|---|
-| `2(3+4)^2`, `3x4`, `sqrt 16`, `sin(pi/6)`, `log10(1000)` | Maths. Trig uses radians, `log` and `ln` are natural logs, `fact(5)` is 5!, and `ans` is the last answer. |
+| `2(3+4)^2`, `3x4`, `sqrt 16`, `sin 30`, `log 1000`, `ln e` | Maths. Like the calculator, trig is in degrees, `log` is base 10 and `ln` is the natural log; `fact(5)` is 5!, and `ans` is the last answer. Impossible sums like `tan 90`, `sqrt -4` or `log 0` give a Math ERROR. |
 | `five plus three`, `20 percent of 80`, `two hundred times 3`, `what percent is 3 of 12` | Maths in words. |
 | `solve 2x+3=11`, `solve x^2-5x+6=0` | Solves equations in `x`, up to `x^2`, including answers that aren't real numbers. |
+| `expand (x-2)(x+2)`, then `factorise it`, then `solve it` | Remembers the last expression, so `it`, `that` or `the answer` carries on from it (`now solve it` works too). |
 | `factor 360`, `is 97 prime`, `10 in binary`, `255 in hex`, `ff hex to decimal` | Primes, factors and number bases. |
 | `average 3 4 5`, `median 1 9 3`, `sum 1 2 3`, `7 times table` | Averages and times tables. |
 | `5 km to mi`, `100 f to c`, `how many cm in a metre` | Converts length, mass, volume, time, speed and temperature units. |
 | `what is gravity`, `who was newton`, `tell me about the moon`, `black holes` | Explains about 260 topics in science, maths, history, people, geography, tech and English. `more` gives extra detail on some topics. |
+| `define isotope`, `what is osmosis`, `equation for kinetic energy`, `what is meant by a reversible reaction`, `how do you calculate density`, `longshore drift?`, `what is the iqr` | GCSE definitions (UK, AQA/Edexcel/OCR level) of about 870 terms in biology, chemistry, physics, maths, geography and statistics, with key equations. |
+| `translate hello to spanish`, `what is cat in spanish`, `how do you say thank you in spanish`, `spanish for dog`, `english for perro`, `what does gato mean`, `translate me gusta el futbol` | Spanish <-> English (GCSE words and phrases), like `hello -> hola`. Phrases it doesn't know are done word by word, with unknown words in `[ ]` and numbers kept (`translate I have 2 dogs` gives `tengo 2 perros`). Accents are optional: `futbol` finds `fútbol`. |
+| `catalog` (or `cat menu`; `cat` alone is just the animal) | A menu of characters: 1 Accents (á é í ó ú ü ñ ¿ ¡ and capitals), 2 Functions (`sqrt(`, `cbrt(`, `^`, `pi`, trig, `log(`, `ln(`, `exp(`, `abs(`, `!`, `nPr`, `nCr`, `gcd(`, `lcm(`, `Ans`), 3 Symbols. Type a section's number, then an item's (`0` or a blank line goes back). The item goes into your next message where you type `_`, or on the end. |
+| `n~` `a'` `e'` `i'` `o'` `u'` `u:` `??` `!!` | Shortcuts in any message: typing `nin~o` gives ñ, á, é, í, ó, ú, ü, ¿ and ¡ (capitals too, like `N~`). `??` and `!!` work before a word (`??que'` gives ¿qué); English like `you're` and `o'clock` is left alone. On the calculator, if the Shell can't draw these letters, keep using the shortcuts: the translator understands words with or without accents. |
 | `capital of japan`, `paris is the capital of what` | Capitals of about 75 countries. |
 | `joke`, `fact`, `story`, `poem`, `cheer me up`, `should i ...` | Jokes, fun facts, tiny stories, poems, compliments and a magic 8-ball. |
 | `guess`, `riddle`, `quiz`, `rock` / `paper` / `scissors`, `flip`, `roll 2d6` | Games. Say `stop` or `give up` to end one early. |
@@ -63,6 +92,8 @@ To teach it more, add lines to `know.py`:
 - A chat reply goes in `TALK` as `'trigger;another trigger|reply|another reply'`. A trigger starting with `=` must be the whole message, and `{n}` in a reply becomes the user's name.
 
 Topics added to `KB` are found by `brain.py`'s search and used by `babble` automatically.
+
+GCSE dictionary entries go in a subject file (`bio.py` etc.) as `'key/other key|definition'`, in lower case with no punctuation in the keys. Add the new keys to that file's line in `K` in `idx.py` too. `what is ...`, `define ...`, `explain ...`, `what does ... mean`, `equation for ...` and a bare `osmosis?` all look there first (a `know.py` topic with exactly that name still wins), and small typos are forgiven.
 
 Keep the calculator files under 300 lines of at most 255 characters each. That's the most the calculator's Python app can open.
 

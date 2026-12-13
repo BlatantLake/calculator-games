@@ -46,7 +46,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 
 | File | For | Notes |
 |---|---|---|
-| `paddle.py` | fx-CG100 calculator | Uses only the built-in `casioplot`, `math`, `random`. Under 300 lines for the calculator. |
+| `paddle.py` | fx-CG100 calculator | Uses only the built-in `casioplot`, `math`, `random`. Under 300 lines for the calculator. Needs `gamekit.py` (in the `home` folder) next to it. |
 | `paddle_pc.py` | PC (Windows / Mac / Linux) | Needs only Python 3 with `tkinter`. |
 
 ## Calculator controls
@@ -58,6 +58,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | `TOOLS` / `EXE` | 2 players: move player 2's paddle (right) up / down while the ball is in your half |
 | `OK` or `EXE` | Choose in menus |
 | `DEL` | Pause menu (in the main menu: quit) |
+| `×` | Killswitch: the screen goes black at once and the game stops; press `×` again to carry on |
 
 ## PC controls
 
@@ -67,6 +68,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | `I` / `K` | 2 players: move player 2's paddle (right) up / down while the ball is in your half (player 1 taps `W` / `S`) |
 | `Space` or `Enter` | Choose in menus |
 | `Esc` or `Backspace` | Pause menu (in the main menu: quit) |
+| `X` | Killswitch: the screen goes black at once and the game stops; press `X` again to carry on |
 
 Menus: `W`/`S` or the arrow keys to move, `Space` or `Enter` to pick.
 

@@ -1,41 +1,14 @@
-# NUMBER SLIDE (fx-CG100) arrows or 4/6/8/2: slide  OK/EXE: pick  DEL: pause (in menu: quit)
+# NUMBER SLIDE (fx-CG100) arrows or 4/6/8/2: slide  OK/EXE: pick  DEL: pause (in menu: quit)  x: black screen
 from casioplot import *
+try: import homekey as hub  # homekey.py: the home screen (home.py) shares its font measures and pauses this game when HOME is pressed
+except ImportError: hub = None
 from random import randint, random
-def sleep(s):  # the calculator has no time module, so count instead: it loops ~115000 times a second (measured)
-    for i in range(int(s * 115000)): pass
-def _ink(x, y): return sum(get_pixel(x, y)) < 600
-FM, AW, TL, C = {}, {}, 0, (40, 170, 60)  # font -> (digit width, ink top, ink height, 0) and each character's width, measured once
-for z in ("small", "medium", "large"):
-    clear_screen(); draw_string(0, 0, "8", (0, 0, 0), z); x = 40
-    while x and not [y for y in range(32) if _ink(x, y)]: x -= 1  # the 8's last inked column
-    t = [y for y in range(32) if [i for i in range(x + 1) if _ink(i, y)]]; r, A = [y for y in t if _ink(x, y)][0], {}
-    for c in [chr(i) for i in range(32, 127)]:  # c's width: how far it pushes an 8 drawn after it (row r has ink at its end)
-        draw_string(0, 0, c + "8", (0, 0, 0), z); i = 3 * x + 6
-        while i > x and not _ink(i, r): i -= 1
-        A[c] = i - x; draw_string(0, 0, c + "8", (255, 255, 255), z)  # (drawn again in white to wipe it)
-    AW[z], FM[z] = A, (A["8"], t[0], t[-1] - t[0] + 1, 0)
-    for ch in "-_|":  # TL: a character whose ink is one solid block, so a string of them paints a strip in one go
-        n = AW[z][ch]; clear_screen(); w = sum(get_pixel(383, 0)); set_pixel(383, 191, C); q = tuple(get_pixel(383, 191)); draw_string(0, 0, ch, C, z)
-        P = [(x, y) for y in range(32) for x in range(n + 8) if sum(get_pixel(x, y)) != w]; X, Y = [p[0] for p in P], [p[1] for p in P]
-        if P and len(P) == (max(X) - min(X) + 1) * (max(Y) - min(Y) + 1) and max(X) - min(X) < n and not [p for p in P if tuple(get_pixel(p[0], p[1])) != q]:
-            L, t = max(X) - min(X) + 1, max(Y) - min(Y) + 1; O = list(range(0, n - L, L)) + [n - L]; k = (len(O) + 1) * 768 // t + 384 * min(Y)  # O: passes to cover gaps; k: cost
-            TL = TL if TL and TL[8] <= k else (ch, z, min(X), n, min(Y), t, O, L, k)
-def tw(s, z): A = AW[z]; return sum([A.get(c, A["M"]) for c in s])
+from gamekit import *  # gamekit.py: sleep, the font measures (FM, AW, TL), tw and rect, loaded once for every game and the home screen
+FM = dict(FM)  # this game's own copy, as it adds its keycap sizes
 KEYS = (("< > ^ v", "slide tiles"), ("4 6 8 2", "slide tiles"), ("OK EXE", "choose"),
         ("DEL", "pause / quit"))  # controls screen: keys, what they do
 TIPS = ("Equal tiles join: 2+2 is 4", "Each join adds its value", "to your score. Make 2048!")
 PACE = 0.13  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel
-def rect(x, y, w, h, c, px=0):  # strips of TL's character (char, font, ink left, width, ink top, rows, passes, ink width) where they fit, pixels for the rest (or px: all)
-    x, y, e, f = max(0, x), max(0, y), min(384, x + w), min(192, y + h)
-    if TL and not px and e - max(x, TL[2]) >= TL[3] and f - max(y, TL[4]) >= TL[5]:
-        s, z, a, n, o, t, O, L, k = TL; rect(x, y, a - x, f - y, c, 1); x = max(x, a)  # (a string can't start left of the screen)
-        m = (e - x) // n; D = [(x - a + d, s * m) for d in O] + [(i - a, s) for i in range(e - L, x + m * n - L, -L)]  # whole strings, then the end
-        for j in list(range(max(y, o), f - t, t)) + [f - t]:
-            for d, S in D: draw_string(d, j - o, S, c, z)
-        f = max(y, o)
-    sp, r = set_pixel, range(x, e)  # a local name is faster to call
-    for j in range(y, f):
-        for i in r: sp(i, j, c)
 # ===================== game (same as PC) =====================
 W, H = 384, 192
 TS, GAP, BX, BY = 36, 4, 10, 14
@@ -69,7 +42,6 @@ LINES = (rows, [[x[3 - i] for i in range(4)] for x in rows], cols, [[x[3 - i] fo
 DIRS = {23: 0, 71: 0, 25: 1, 73: 1, 14: 2, 62: 2, 34: 3, 82: 3}
 BACK = (64, 22)  # DEL and back keys
 OK = (95, 24)    # EXE and OK
-def corner(j, h): return 2 if j == 0 or j == h - 1 else (1 if j == 1 or j == h - 2 else 0)
 def rbox(x, y, w, h, c, j0=0):  # rounded corners, from row j0 down: the middle, then the columns either side
     rect(x + 2, y + j0, w - 4, h - j0, c)
     for i, k in ((1, 1), (0, 2)): a = max(j0, k); rect(x + i, y + a, 1, h - k - a, c); rect(x + w - 1 - i, y + a, 1, h - k - a, c)
@@ -100,20 +72,7 @@ def scene():  # background and board frame; tiles (with the frame in their round
     rbox(BX, BY, s, s, FRAME)
     back(0, H)
     for i in range(20): drawn[i] = -1
-def back(y0, y1):  # panel background, except inside the stat boxes and the 4 rows of boxes; rows alike go in one block
-    w, R = (PW - 6) // 2, []
-    for y in range(y0, y1):
-        e = (PX - 4, W)
-        if 34 <= y < ROW - 4:
-            k = corner(y - 34, ROW - 38)
-            e = (PX - 4, PX + k, PX + w - k, PX + w + 6 + k, PX + PW - k, W)
-        elif ROW <= y < BOT and (y - ROW) % 26 < 22:
-            k = corner((y - ROW) % 26, 22)
-            e = (PX - 4, PX + k, PX + PW - k, W)
-        if R and R[-1][2] == e: R[-1][1] += 1
-        else: R.append([y, 1, e])
-    for y, n, e in R:
-        for a in range(0, len(e), 2): rect(e[a], y, e[a + 1] - e[a], n, BG)
+def back(y0, y1): rect(PX - 4, y0, W - PX + 4, y1 - y0, BG)  # panel background, the stat boxes and 4 rows of boxes too: they all get drawn next, on top, leaving BG in their round corners (one big block is quicker)
 def clear_panel(y): rect(PX, y, PW, BOT - y, BG)  # boxes from y down; around them is background already
 def stat(k, label, val):  # box with a label and a number; only what changed is redrawn
     w, s, o = (PW - 6) // 2, str(val), drawn[18 + k]
@@ -144,6 +103,7 @@ def msg(a, b, c):  # two lines of info filling rows 1 to 3, down to the board's 
     ctext(PX + PW // 2, y - 9, a, c, "small")
     ctext(PX + PW // 2, y + 9, b, DIM, "small")
 def press(ok, k=0, n=0):
+    if AGAIN[0]: return ok[0]  # drawing the screen again after the killswitch: no wait
     while n < 4: n = 0 if getkey() else n + 1; sleep(0.02 * PACE)  # up 4 reads in a row: keys bounce
     while k not in ok: k = getkey()
     return k
@@ -246,17 +206,17 @@ def controls():  # each key as keycaps with what it does beside it, then tips
         draw_string(x0 + kw + 6 - l, y + m, a, TEXT, z); x, y = x0, y + 20
     rect(PX + 12, y, PW - 24, 1, mix(DIM, PANEL, 0.5))
     for i in range(len(T)): draw_string(PX + (PW - T[i][1][1]) // 2 - T[i][1][0], y + 5 + 14 * i, T[i][0], DIM, z)
-    show_screen(); press(OK + BACK); back(34, BOT); drawn[16] = drawn[17] = -1  # text may reach the margins
-def main():
+    show_screen(); press(OK + BACK)
+def main(K=[0, 0, 0]):  # K: best, last and fours setting, kept for the next time main() runs (from the home screen)
     scene()
-    best, last, sel, fours = 0, 0, 0, 0
+    (best, last, fours), sel = K, 0
     while True:
         show_grid(DEMO)
         hud(best, last, "BEST", "LAST")
         sel = menu(("PLAY", "THEME: " + TN, "CONTROLS", "QUIT"), max(0, sel))
-        if sel in (-1, 3): break
+        if sel in (-1, 3): K[:] = [best, last, fours]; break
         if sel == 1: set_theme((th + 1) % len(THEMES)); scene()
-        elif sel == 2: controls()
+        elif sel == 2: controls(); back(34, BOT); drawn[16] = drawn[17] = -1  # (the controls text may reach the margins)
         else:
             status("New tiles to use?", ACCENT)
             f = menu(("2 ONLY", "2 AND 4", "BACK"), fours)
@@ -265,9 +225,20 @@ def main():
             while again:
                 last, again = play(fours, best)
                 best = max(best, last)
-    rect(BX, BY, 4 * TS + 5 * GAP, 4 * TS + 5 * GAP, BG)  # the board and the boxes: the rest is background
-    rect(PX, 0, PW, BOT, BG)
-    ctext(W // 2, (H - FM["medium"][2]) // 2 - FM["medium"][1], "Thanks for playing!", TEXT, "medium")
-    show_screen()
-    sleep(1.5)
-main()
+KILL, LOG, AGAIN, OFF = 74, [], [0, 0], [0]  # killswitch: the x key blacks out the screen until it's pressed again; LOG: (function, slot, arguments) of the calls that drew the screen; AGAIN: redrawing, in a logged call; OFF: reads left till it's let go
+def keep(f, new=0, slot=lambda a: 0, re=0):  # log f's calls, to draw the screen again after the killswitch (with re instead, if given); new: f paints the whole screen, so the log starts over
+    r = re or f
+    def g(*a):  # a call in the same slot as an earlier one paints over it: only the later one is kept; calls made inside it aren't logged
+        if max(AGAIN): return f(*a)
+        s = slot(a); LOG[:] = [] if new else [e for e in LOG if e[0] != r or e[1] != s]; LOG.append((r, s, a)); AGAIN[1] = 1; v = f(*a); AGAIN[1] = 0; return v
+    return g
+def getkey(gk=getkey):  # read the keys; the killswitch is handled here, so the game never sees it
+    k, on, n = gk(), 0, 0; k, on, OFF[0] = (KILL, 2, 0) if k == 12 and hub and hub.go and hub.go(__name__) else (k, on, OFF[0])  # HOME (12): the home screen, if it opened this game; back here, draw it all again
+    if OFF[0]: OFF[0] = 4 if k == KILL else OFF[0] - 1  # still held from bringing the screen back: ignored until 4 reads without it (keys bounce)
+    if k != KILL or OFF[0]: return 0 if k == KILL else k
+    rect(0, 0, W, H, (0, 0, 0)); show_screen()
+    while on < 2: n = n + 1 if (gk() == KILL) == (on == 1) else 0; on, n = (on + 1, 0) if n > 3 else (on, n); sleep(0.02 * PACE)  # let go, then press it again (4 reads in a row: keys bounce)
+    OFF[0] = 4; AGAIN[0] = 1; [f(*a) for f, s, a in LOG]; AGAIN[0] = 0; show_screen(); return 0  # draw the screen again at once
+hud, stat, status, msg = keep(hud, 1, re=lambda *a: show_grid([drawn[:16], scene()][0]) or hud(*a)), keep(stat, 0, lambda a: a[0]), keep(status, 0, lambda a: (a + (0,))[2]), keep(msg)
+item, clear_panel, controls = keep(item, 0, lambda a: a[0]), keep(clear_panel, 0, lambda a: a[0]), keep(controls)  # the draws the killswitch logs (hud: the board first, as it shows now)
+if not (hub and hub.go): main()  # (opened from the home screen, it calls main() itself)

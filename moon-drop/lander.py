@@ -1,48 +1,19 @@
-# MOON DROP (fx-CG100) </> 4/6: turn  ^/8 (hold): engine  7/9: engine + turn  DEL: pause (in menu: quit)
+# MOON DROP (fx-CG100) </> 4/6: turn  ^/8 (hold): engine  7/9: engine + turn  DEL: pause (in menu: quit)  x: black screen
 from casioplot import *
+try: import homekey as hub  # homekey.py: the home screen (home.py) shares its font measures and pauses this game when HOME is pressed
+except ImportError: hub = None
 from math import sqrt, sin, cos, pi
 from random import randint, random
-def sleep(s):  # the calculator has no time module, so count instead: it loops ~115000 times a second (measured)
-    for i in range(int(s * 115000)): pass
-def _ink(x, y): return sum(get_pixel(x, y)) < 600
-FM, AW, TL, C = {}, {}, 0, (40, 170, 60)  # font -> (digit width, ink top, ink height, 0) and each character's width, measured once
-for z in ("small", "medium", "large"):
-    clear_screen(); draw_string(0, 0, "8", (0, 0, 0), z); x = 40
-    while x and not [y for y in range(32) if _ink(x, y)]: x -= 1  # the 8's last inked column
-    t = [y for y in range(32) if [i for i in range(x + 1) if _ink(i, y)]]; r, A = [y for y in t if _ink(x, y)][0], {}
-    for c in [chr(i) for i in range(32, 127)]:  # c's width: how far it pushes an 8 drawn after it (row r has ink at its end)
-        draw_string(0, 0, c + "8", (0, 0, 0), z); i = 3 * x + 6
-        while i > x and not _ink(i, r): i -= 1
-        A[c] = i - x; draw_string(0, 0, c + "8", (255, 255, 255), z)  # (drawn again in white to wipe it)
-    AW[z], FM[z] = A, (A["8"], t[0], t[-1] - t[0] + 1, 0)
-    for ch in "-_|":  # TL: a character whose ink is one solid block, so a string of them paints a strip in one go
-        n = AW[z][ch]; clear_screen(); w = sum(get_pixel(383, 0)); set_pixel(383, 191, C); q = tuple(get_pixel(383, 191)); draw_string(0, 0, ch, C, z)
-        P = [(x, y) for y in range(32) for x in range(n + 8) if sum(get_pixel(x, y)) != w]; X, Y = [p[0] for p in P], [p[1] for p in P]
-        if P and len(P) == (max(X) - min(X) + 1) * (max(Y) - min(Y) + 1) and max(X) - min(X) < n and not [p for p in P if tuple(get_pixel(p[0], p[1])) != q]:
-            L, t = max(X) - min(X) + 1, max(Y) - min(Y) + 1; O = list(range(0, n - L, L)) + [n - L]; k = (len(O) + 1) * 768 // t + 384 * min(Y)  # O: passes to cover gaps; k: cost
-            TL = TL if TL and TL[8] <= k else (ch, z, min(X), n, min(Y), t, O, L, k)
-def tw(s, z): A = AW[z]; return sum([A.get(c, A["M"]) for c in s])
-KEYS = (("^ 8", "engine (hold)"), ("< > 4 6", "turn the lander"), ("7 9", "engine + turn"),
-        ("OK EXE", "pick"), ("DEL", "pause / quit"))  # keys, what they do
-TIPS = ("Land upright on a flat pad,", "slow enough: X 2.0, Y 3.0.")
-PACE = 0.13  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel
+from gamekit import *  # gamekit.py: sleep, the font measures (FM, AW, TL), tw and rect, loaded once for every game and the home screen
+FM = dict(FM)  # this game's own copy, as it adds its keycap sizes
+KEYS = (("^ 8", "engine (hold)"), ("< > 4 6", "turn the lander"), ("7 9", "engine + turn"), ("OK EXE", "pick"), ("DEL", "pause / quit"))  # keys, what they do
+TIPS = ("Land upright on a flat pad,", "slow enough: X 2.0, Y 3.0."); PACE, TICK = 0.13, 0.02  # waits in play and key loops were tuned when sleep() ran 0.13x real time; TICK: the wait after each frame of play (x PACE): raise it to slow the game
 HELD = 0.0085  # a key read takes ~8.75 ms with no key down but ~0 with one: pad held reads (rd) to match
-def rect(x, y, w, h, c, px=0):  # strips of TL's character (char, font, ink left, width, ink top, rows, passes, ink width) where they fit, pixels for the rest (or px: all)
-    x, y, e, f = max(0, x), max(0, y), min(384, x + w), min(192, y + h)
-    if TL and not px and e - max(x, TL[2]) >= TL[3] and f - max(y, TL[4]) >= TL[5]:
-        s, z, a, n, o, t, O, L, k = TL; rect(x, y, a - x, f - y, c, 1); x = max(x, a)  # (a string can't start left of the screen)
-        m = (e - x) // n; D = [(x - a + d, s * m) for d in O] + [(i - a, s) for i in range(e - L, x + m * n - L, -L)]  # whole strings, then the end
-        for j in list(range(max(y, o), f - t, t)) + [f - t]:
-            for d, S in D: draw_string(d, j - o, S, c, z)
-        f = max(y, o)
-    sp, r = set_pixel, range(x, e)  # a local name is faster to call
-    for j in range(y, f):
-        for i in r: sp(i, j, c)
 # ===================== game (same as PC) =====================
 W, H, G0, TH, SV, SH, U = 384, 192, 0.0025, 0.008, 0.15, 0.1, 20  # screen; gravity, engine; safe speed down, sideways; speed shown x U
 PX, PW, BOT, ROW, CEIL = 188, 188, 182, 82, 22  # menus: panel x and width, window bottom, top button row; lander's highest y
 OK, BACK, UP, LEFT, RIGHT = (95, 24), (64, 22), (14, 62, 61, 63), (23, 71, 61), (25, 73, 63)  # 7 (61), 9 (63): engine + turn
-DT, PADS = (0, 0.75, 0, 1.35), ((1, 18), (2, 13), (3, 10), (5, 8))  # how far a frame moves the game on at zoom 1 and 3; pads: points multiplier, width
+DT, PADS = (0, 0.75, 0, 1.8), ((1, 18), (2, 13), (3, 10), (5, 8))  # how far a frame moves the game on at zoom 1 and 3 (zoomed-in frames draw a 4x bigger lander and repaint when the view follows it); pads: points multiplier, width
 WHITE, YELLOW, ORANGE, RED = (255, 255, 255), (255, 220, 0), (255, 140, 0), (235, 50, 50)
 COMMON = ("NIGHT 161a2c 262c4a ecf0fc 8c96c3 ffaa3c eb3c46", "PAPER f0eade ded4c6 463a30 78695a b4461e c82828", "WOOD 281e18 403026 f5ecdc bea58c ffbe46 eb3c3c",  # themes, the same in every game: name, BG, PANEL, TEXT, DIM, ACCENT, BAD
     "FOREST 122018 203628 e6f5e8 8caf96 f0c850 eb4646", "OCEAN 0a1e2c 143246 e0f4fa 7eaabe 3cdcd2 ff5a5a", "CANDY fce4ec f0c8d8 782850 a05078 c8326e b41e3c",
@@ -51,10 +22,8 @@ THEMES = ("080a18 c8c8d2 5a5c69 3c3e48 ffffff dcdce6", "ffffff 786e64 ffffff aaa
     "fff4f8 c8326e f0b4cc e696b4 f0c8d8 782850", "1e0e24 ffb478 5a2846 3c1a32 ffdcc8 ffe8dc", "000000 50ff78 0c2810 1e5a28 50ff78 b4ff3c", "000000 c8c8c8 3c3c3c 6e6e6e ffffff e6e6e6")  # own colours: sky, surface, rock, dust, star, lander
 def mix(c, d, t): return tuple(int(c[i] + (d[i] - c[i]) * t) for i in range(3))
 def set_theme(n):
-    global th, TN, BG, PANEL, TEXT, DIM, ACCENT, BAD, SKY, SURF, ROCK, DUST, STAR, BODY, SEL
-    th, t = n, (COMMON[n] + " " + THEMES[n]).split()
-    TN, (BG, PANEL, TEXT, DIM, ACCENT, BAD, SKY, SURF, ROCK, DUST, STAR, BODY) = t[0], [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in t[1:]]
-    SEL = (20, 20, 20) if sum(ACCENT) > 450 else WHITE  # text on a picked item
+    global th, TN, BG, PANEL, TEXT, DIM, ACCENT, BAD, SKY, SURF, ROCK, DUST, STAR, BODY, SEL; th, t = n, (COMMON[n] + " " + THEMES[n]).split()
+    TN, (BG, PANEL, TEXT, DIM, ACCENT, BAD, SKY, SURF, ROCK, DUST, STAR, BODY) = t[0], [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in t[1:]]; SEL = (20, 20, 20) if sum(ACCENT) > 450 else WHITE  # SEL: text on a picked item
 set_theme(0)
 ground, pad, stars, fuel, score = [0] * W, [0] * W, {}, [1000], [0, 0, 0]  # on screen: pad multiplier or 0; score: this game, best, last
 wg, wpad, Z, OX, OY = [0.0] * W, [0] * W, 1, 0.0, 0.0  # the world's ground and pads; zoom and the view's top left corner in the world
@@ -90,8 +59,7 @@ def make_terrain(v=1):  # jagged hills, a pad in each quarter of the world (wide
     if v: view(1)
 def tgt(z, cx, cy): return min(W - W / z, max(0.0, cx - W / 2 / z)), min(H - H / z, max(0.0, cy - 0.7 * H / z))  # view corner
 def view(z, cx=0.0, cy=0.0):  # look at the world at zoom z (1: all of it, 3: around cx, cy): sets the screen's ground, pads, stars
-    global Z, OX, OY
-    Z = z; OX, OY = tgt(z, cx, cy)
+    global Z, OX, OY; Z = z; OX, OY = tgt(z, cx, cy)
     for X in range(W):
         f = OX + (X + 0.5) / z; i = int(f); j = min(W - 1, i + 1)
         ground[X], pad[X] = int((wg[i] + (wg[j] - wg[i]) * (f - i) - OY) * z), wpad[i] if wpad[i] == wpad[j] else 0
@@ -111,7 +79,7 @@ def up(a, b, L, e, c):  # rows L[x] to e-1 of columns a to b-1, the same way
         for x in range(a, b): rect(x, L[x], 1, e - L[x], c)
     else: m = max(L[a:b]); rect(a, m, b - a, e - m, c); up(a, (a + b) // 2, L, m, c); up((a + b) // 2, b, L, m, c)
 def scene(a, b, t, e, sp=set_pixel):  # paint columns a to b-1, rows t to e-1, just after clear_screen (white needs no painting)
-    if SKY != WHITE: down(a, b, t, [min(e, max(t, g)) for g in ground], SKY)
+    if SKY != WHITE: rect(a, t, b - a, e - t, SKY) if ROCK != WHITE else down(a, b, t, [min(e, max(t, g)) for g in ground], SKY)  # (all sky, quicker, when rock goes over its bottom)
     if ROCK != WHITE: up(a, b, [min(e, max(t, g + 2)) for g in ground], e, ROCK)
     for x in range(a, b):
         g = ground[x]; c = ACCENT if pad[x] else SURF
@@ -121,8 +89,7 @@ def scene(a, b, t, e, sp=set_pixel):  # paint columns a to b-1, rows t to e-1, j
     for x, y in stars:
         if a <= x < b and t <= y < e: sp(x, y, STAR)
 def labels():  # x1 to x5 under each pad; LB: where they are, to wipe them later
-    global LB
-    x, f, LB = 0, FM["small"], []
+    global LB; x, f, LB = 0, FM["small"], []
     while x < W:
         e = x + 1
         while pad[x] and e < W and pad[e] == pad[x]: e += 1
@@ -142,49 +109,37 @@ def sprite(x, y, k, on):  # the lander's pixels at x, y turned to ROT[Z][k]; on:
 def put(d, sp=set_pixel):
     for p in d: sp(p[0], p[1], d[p])
 def stat(k, label, val):
-    w, s = (PW - 6) // 2, str(val); x = PX + k * (w + 6)
-    rbox(x, 34, w, ROW - 38, PANEL)  # ends 4 pixels above row 0, like the gaps between rows
-    ctext(x + w // 2, 38, label, DIM, "small")
-    ctext(x + w // 2, 56, s, TEXT, "medium" if tw(s, "medium") < w - 6 else "small")
+    w, s = (PW - 6) // 2, str(val); x = PX + k * (w + 6); rbox(x, 34, w, ROW - 38, PANEL); ctext(x + w // 2, 38, label, DIM, "small"); ctext(x + w // 2, 56, s, TEXT, "medium" if tw(s, "medium") < w - 6 else "small")
 def hud(a, b, la, lb):  # moon window, title and two numbers in boxes; callers fill menu rows 0-3
     clear_screen(); scene(8, 180, 10, BOT); g = min(ground[88:101]); put(sprite(94, max(24, g - 40), 7, 1))
-    for x, y, w, h in ((0, 0, W, 10), (PX - 4, 10, W - PX + 4, 24), (0, BOT, W, H - BOT), (0, 10, 8, BOT - 10), (180, 10, 8, BOT - 10),
-                       (PX + PW, 34, W - PX - PW, BOT - 34), (279, 34, 6, 44)) + tuple((PX, ROW - 4 + 26 * i, PW, 4) for i in range(4)):
-        rect(x, y, w, h, BG)  # BG around the window and the panel's boxes, then in their round corners
-    for x, y, w, h in ((8, 10, 172, 172), (PX, 34, 91, 44), (285, 34, 91, 44)) + tuple((PX, ROW + 26 * i, PW, 22) for i in range(4)):
-        for j, k in ((0, 2), (1, 1), (h - 2, 1), (h - 1, 2)): rect(x, y + j, k, 1, BG); rect(x + w - k, y + j, k, 1, BG)
-    ctext(PX + PW // 2, 6, "MOON DROP", TEXT, fit("MOON DROP", PW))
-    stat(0, la, a); stat(1, lb, b)
+    for x, y, w, h in ((0, 0, W, 10), (0, BOT, W, H - BOT), (0, 10, 8, BOT - 10), (180, 10, W - 180, BOT - 10)):  # (one big block is quicker than strips round the boxes)
+        rect(x, y, w, h, BG)  # BG around the window and all over the panel: its boxes all go on top, leaving BG in their round corners
+    for j, k in ((0, 2), (1, 1), (170, 1), (171, 2)): rect(8, 10 + j, k, 1, BG); rect(180 - k, 10 + j, k, 1, BG)  # the window's round corners
+    ctext(PX + PW // 2, 6, "MOON DROP", TEXT, fit("MOON DROP", PW)); stat(0, la, a); stat(1, lb, b)
 def status(s, c, r):  # one line of info on row r, in a hollow box the shape of a button
-    y, d = ROW + r * 26, mix(DIM, BG, 0.5)
-    rect(PX - 4, y, W - PX + 4, 22, BG); rect(PX + 2, y, PW - 4, 1, d); rect(PX + 2, y + 21, PW - 4, 1, d)  # the outline: top, bottom, then each side
+    y, d = ROW + r * 26, mix(DIM, BG, 0.5); rect(PX - 4, y, W - PX + 4, 22, BG); rect(PX + 2, y, PW - 4, 1, d); rect(PX + 2, y + 21, PW - 4, 1, d)  # the outline: top, bottom, then each side
     for i, a, e in ((1, 1, 2), (1, 20, 21), (0, 2, 20)): rect(PX + i, y + a, 1, e - a, d); rect(PX + PW - 1 - i, y + a, 1, e - a, d)
     ctext(PX + PW // 2, y + (22 - FM["small"][2]) // 2 - FM["small"][1], s, c, "small")
 def rd(): k = getkey(); k and sleep(HELD); return k  # read the keys; on the calculator a key down reads faster than none, so wait the difference (HELD)
 def press(ok, k=0, n=0):  # wait for a new press of one of the ok keys
+    if AGAIN[0]: return ok[0]  # drawing the screen again after the killswitch: no wait
     while n < 4: n = 0 if getkey() else n + 1; sleep(0.02 * PACE)  # up 4 reads in a row: keys bounce
     while k not in ok: k = getkey()
     return k
-def item(y, s, on):
-    rbox(PX, y, PW, 22, ACCENT if on else PANEL)
-    ctext(PX + PW // 2, y + 4, s, SEL if on else TEXT, "medium")
+def item(y, s, on): rbox(PX, y, PW, 22, ACCENT if on else PANEL); ctext(PX + PW // 2, y + 4, s, SEL if on else TEXT, "medium")
 def menu(items, sel):
     y0 = ROW + (4 - len(items)) * 26  # last item ends level with the valley window
     for i in range(len(items)): item(y0 + i * 26, items[i], i == sel)
     while True:
         show_screen(); k = press((14, 34, 62, 82) + OK + BACK)
         if k in OK + BACK: return sel if k in OK else -1
-        item(y0 + sel * 26, items[sel], 0)
-        sel = (sel + (1 if k in (34, 82) else -1)) % len(items)
-        item(y0 + sel * 26, items[sel], 1)
+        item(y0 + sel * 26, items[sel], 0); sel = (sel + (1 if k in (34, 82) else -1)) % len(items); item(y0 + sel * 26, items[sel], 1)
 def controls():  # each key as keycaps with what it does beside it, then tips
     f, z = FM["small"], "small"  # the panel box covers the old menu, all but BG corners
     def sw(s): return 0, tw(s, z) - 1  # (left, width) of the ink of s
     if "K" not in FM: FM["K"] = [([(k, sw(k)) for k in s.split()], a, sw(a)) for s, a in KEYS], [(t, sw(t)) for t in TIPS]
-    K, T = FM["K"]; kw = max(sum(w + 11 for k, (l, w) in r) for r, a, b in K)  # a cap is ink + 8 wide, then a gap of 3
-    x = x0 = PX + (PW - kw - 6 - max(b[1] for r, a, b in K)) // 2  # centre the whole block
-    rbox(PX, 34, PW, BOT - 34, PANEL); c, m = mix(PANEL, TEXT, 0.15), (14 - f[2]) // 2 - f[1]
-    y = 34 + (BOT - 34 - 20 * len(KEYS) - 14 * len(TIPS) - 3) // 2
+    K, T = FM["K"]; kw = max(sum(w + 11 for k, (l, w) in r) for r, a, b in K); x = x0 = PX + (PW - kw - 6 - max(b[1] for r, a, b in K)) // 2  # a cap is ink + 8 wide, then a gap of 3; centre the whole block
+    rbox(PX, 34, PW, BOT - 34, PANEL); c, m = mix(PANEL, TEXT, 0.15), (14 - f[2]) // 2 - f[1]; y = 34 + (BOT - 34 - 20 * len(KEYS) - 14 * len(TIPS) - 3) // 2
     for r, a, (l, w) in K:
         for k, (kl, kw2) in r:
             rbox(x, y, kw2 + 8, 16, mix(c, (0, 0, 0), 0.4)); rbox(x, y, kw2 + 8, 14, c)  # darker bottom edge
@@ -219,16 +174,15 @@ def shift(z, cx, cy, old, wid, sp=set_pixel):  # change the view, repainting onl
         if 0 <= p[0] < W: sp(p[0], p[1], gc(p[0], p[1]))
     for p in stars: sp(p[0], p[1], STAR)
     labels()
-def redraw(wid):  # the whole play screen
-    clear_screen(); scene(0, W, 0, H); labels(); wid[0] = wid[1] = 0
+def redraw(wid): clear_screen(); scene(0, W, 0, H); labels(); wid[0] = wid[1] = 0
 def fly(lv):  # one landing; returns points (0: crashed, -1: quit to the menu) and what happened
-    make_terrain(); wid = [0, 0]; redraw(wid)  # x, y: world position; ang: degrees, + leans right
-    x, y, vx, vy, g, old, f, sp, ang = W / 2 + randint(-120, 120), CEIL + 4.0, (random() - 0.5) * 0.5, 0.0, G0 * (1 + 0.1 * lv), {}, 0, set_pixel, 0.0
+    make_terrain(); wid = [0, 0]; again = keep(lambda: (redraw(wid), put(old), widget(0, vx, wid), widget(1, vy, wid)), 1)  # again: the screen as it is now; x, y: world position; ang: degrees, + leans right
+    x, y, vx, vy, g, old, f, sp, ang = W / 2 + randint(-120, 120), CEIL + 4.0, (random() - 0.5) * 0.5, 0.0, G0 * (1 + 0.1 * lv), {}, 0, set_pixel, 0.0; again()
     while True:
         k = rd()
         if k in BACK:
             if pause(): return -1, ""
-            redraw(wid); old = {}
+            again()
         d = DT[Z]  # zoomed-in frames take longer to draw, so each one moves the game on further
         ang = max(-90.0, min(90.0, ang + 5 * d * ((k in RIGHT) - (k in LEFT))))
         on = k in UP and fuel[0] > 0; a, fuel[0] = ang * pi / 180, max(0, fuel[0] - 1.5 * on * d)
@@ -254,12 +208,12 @@ def fly(lv):  # one landing; returns points (0: crashed, -1: quit to the menu) a
             widget(0, vx, wid); widget(1, vy, wid); e = FOOT[Z]; p = pad[ix - e]
             if p and r == 6 and min(pad[ix - e:ix + e + 1]) == p == max(pad[ix - e:ix + e + 1]) and vy <= SV and abs(vx) <= SH:
                 for q in old: sp(q[0], q[1], gc(q[0], q[1]))
-                put(sprite(ix, ground[ix] - FY[Z] - 1, 6, 0)); show_screen()  # stand it on the pad
+                old = sprite(ix, ground[ix] - FY[Z] - 1, 6, 0); put(old); show_screen()  # stand it on the pad
                 return p * (50 + int(fuel[0]) // 20 + int((SV - vy) * 400)), "x%d" % p
             for r, c in ((3, YELLOW), (6, ORANGE), (10, RED), (10, YELLOW), (6, ORANGE)): disc(ix, iy, r * min(Z, 2) // 2 + 1, c); show_screen(); sleep(0.05)
             return 0, ("Too fast down: %.1f" % (vy * U) if vy > SV else "Too fast sideways: %.1f" % abs(vx * U) if abs(vx) > SH
                        else "Not upright: leaning %d" % abs(int(ang)) if r != 6 else "Not on a pad!" if not max(pad[ix - e:ix + e + 1]) else "Not flat: you hit the edge")
-        show_screen(); sleep(0.02 * PACE)
+        show_screen(); sleep(TICK * PACE)
 def pause():  # returns True to leave the game
     sel = 0
     while True:
@@ -274,13 +228,13 @@ def play():  # one game: land again and again until you crash; True to play agai
         if pts < 0: return False
         if not pts: break
         score[0] += pts; lv += 1; fuel[0] = min(1000, fuel[0] + 300)
-        m, f = FM["medium"], FM["small"]; h = 66 - m[2] - 2 * f[2]; g, t = h // 4, (H - 66) // 2; y = t + (h - 2 * g) // 2 - g; rbox(W // 2 - 90, t, 180, 66, PANEL)
-        for i in range(3):  # the three lines' ink evenly spaced in the box
-            z = (m, f, f)[i]; y += g; ctext(W // 2, y - z[1], ("LANDED ON " + why + "!", "+%d  (score %d)" % (pts, score[0]), "OK: next landing")[i],
-                                       (ACCENT, TEXT, DIM)[i], "small" if i else "medium"); y += z[2]
-        show_screen(); press(OK + BACK)
-    score[1], score[2] = max(score[1], score[0]), score[0]
-    hud(score[0], score[1], "SCORE", "BEST"); status("CRASHED!", ACCENT, 0); status(why, TEXT, 1)
+        def note():  # the landing message in a box in the middle
+            m, f = FM["medium"], FM["small"]; h = 66 - m[2] - 2 * f[2]; g, t = h // 4, (H - 66) // 2; y = t + (h - 2 * g) // 2 - g; rbox(W // 2 - 90, t, 180, 66, PANEL)
+            for i in range(3):  # the three lines' ink evenly spaced in the box
+                z = (m, f, f)[i]; y += g; ctext(W // 2, y - z[1], ("LANDED ON " + why + "!", "+%d  (score %d)" % (pts, score[0]), "OK: next landing")[i],
+                                           (ACCENT, TEXT, DIM)[i], "small" if i else "medium"); y += z[2]
+        keep(note)(); show_screen(); press(OK + BACK)
+    score[1], score[2] = max(score[1], score[0]), score[0]; hud(score[0], score[1], "SCORE", "BEST"); status("CRASHED!", ACCENT, 0); status(why, TEXT, 1)
     return menu(("PLAY AGAIN", "MAIN MENU"), 0) == 0
 def main():
     sel = 0; make_terrain()
@@ -293,7 +247,19 @@ def main():
         else:
             while play(): pass
             make_terrain()
-    for x, y, w, h in ((8, 10, 172, 172), (PX - 4, 0, W - PX + 4, 34), (PX, 34, PW, BOT - 34)): rect(x, y, w, h, BG)
-    ctext(W // 2, (H - FM["medium"][2]) // 2 - FM["medium"][1], "Thanks for playing!", TEXT, "medium")
-    show_screen(); sleep(1.5)
-main()
+KILL, LOG, AGAIN, OFF = 74, [], [0, 0], [0]  # killswitch: the x key blacks out the screen until it's pressed again; LOG: (function, slot, arguments) of the calls that drew the screen; AGAIN: redrawing, in a logged call; OFF: reads left till it's let go
+def keep(f, new=0, slot=lambda a: 0, re=0):  # log f's calls, to draw the screen again after the killswitch (with re instead, if given); new: f paints the whole screen, so the log starts over
+    r = re or f
+    def g(*a):  # a call in the same slot as an earlier one paints over it: only the later one is kept; calls made inside it aren't logged
+        if max(AGAIN): return f(*a)
+        s = slot(a); LOG[:] = [] if new else [e for e in LOG if e[0] != r or e[1] != s]; LOG.append((r, s, a)); AGAIN[1] = 1; v = f(*a); AGAIN[1] = 0; return v
+    return g
+def getkey(gk=getkey):  # read the keys; the killswitch is handled here, so the game never sees it
+    k, on, n = gk(), 0, 0; k, on, OFF[0] = (KILL, 2, 0) if k == 12 and hub and hub.go and hub.go(__name__) else (k, on, OFF[0])  # HOME (12): the home screen, if it opened this game; back here, draw it all again
+    if OFF[0]: OFF[0] = 4 if k == KILL else OFF[0] - 1  # still held from bringing the screen back: ignored until 4 reads without it (keys bounce)
+    if k != KILL or OFF[0]: return 0 if k == KILL else k
+    rect(0, 0, W, H, (0, 0, 0)); show_screen()
+    while on < 2: n = n + 1 if (gk() == KILL) == (on == 1) else 0; on, n = (on + 1, 0) if n > 3 else (on, n); sleep(0.02 * PACE)  # let go, then press it again (4 reads in a row: keys bounce)
+    OFF[0] = 4; AGAIN[0] = 1; [f(*a) for f, s, a in LOG]; AGAIN[0] = 0; show_screen(); return 0  # draw the screen again at once
+hud, status, item, controls = keep(hud, 1), keep(status, 0, lambda a: a[2]), keep(item, 0, lambda a: a[0]), keep(controls)  # the draws the killswitch logs
+if not (hub and hub.go): main()  # (opened from the home screen, it calls main() itself)
