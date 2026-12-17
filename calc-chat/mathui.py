@@ -1,5 +1,6 @@
 # MATHUI (fx-CG100 and PC): draws Calc Chat's maths like a textbook: a square-root sign over its number, raised powers,
-# a times cross, the plus-minus sign, pi, and short fractions stacked. chatui.py (calculator) and chat_pc.py (PC) load it.
+# a times cross, the plus-minus sign, pi, short fractions stacked, nroot(n,x) and logb(b,x). chatui.py (calculator) and chat_pc.py (PC) load it;
+# chatui.py also builds token lists itself for the line being typed, with empty boxes (box) and the cursor (cur).
 # lay(s, z, W, M) lays out a line in font z (W(text, font): its width; M[font]: (rows above the ink, ink height));
 # draw(B, x, y, ...) draws it with y the row under the ink. Without this file, the chat shows maths as plain text.
 def _dig(c): return "0" <= c <= "9"
@@ -45,6 +46,9 @@ def _fix(L, F):  # the maths in a token list: roots, powers, times signs, then f
             j = i + 2 if _k(L, i + 1, "c") and L[i + 1][1] == " " else i + 1
             if _k(L, j, "n", "g", "w", "pi") and _one(L[j]):
                 L[i:j + 1] = [["r", _in(L[j]), N[1] == "cbrt"]]; F[0] = 1
+        if N[0] == "w" and N[1] in ("nroot", "logb") and _k(L, i + 1, "g"):  # nroot(4,5): a root with a 4 on it; logb(2,8): log with a small 2 under
+            G = L[i + 1][1]; j = [k for k in range(len(G)) if G[k] == ["c", ","]]
+            if j: A, B = G[:j[0]], G[j[0] + 1:]; L[i:i + 2] = [["r", B, A] if N[1] == "nroot" else ["lb", A, B]]; F[0] = 1
         i += 1
     i = 0
     while i < len(L):  # x^2, 10^-3, x^(n+1)
@@ -114,13 +118,20 @@ def _row(L, z, W, M, th, fr):  # the box of a token list in font z (fr: stack fr
         elif k == "r":  # a root: tick, stroke up, and a bar over what's under it
             c = _row(N[1], z, W, M, th, fr); a = max(c.a, ih) + 2 + th - 1; m = ih // 2; u = ih // 4 + 2; v = u + max(2, a // 3)
             q, z3 = 0, _sz(M, _sz(M, z))
-            if N[2]: i3 = _B(); i3.put(_row([["n", "3"]], z3, W, M, 1, 0), 0, 0); q = max(0, i3.w - u + 1); b.put(i3, 0, -m - 2)
+            if N[2]: i3 = _B(); i3.put(_row(N[2] if isinstance(N[2], list) else [["n", "3"]], z3, W, M, 1, 0), 0, 0); q = max(0, i3.w - u + 1); b.put(i3, 0, -m - 2)
             b.ln(q, -m + 1, q + 1, -m); b.ln(q + 1, -m, q + u, -1, th); b.ln(q + u + th - 1, -1, q + v, -a, 1); b.ln(q + v, -a, q + v + c.w + 2, -a)
             if th > 1: b.ln(q + v, -a + 1, q + v + c.w + 2, -a + 1)
             b.put(c, q + v + 2, 0); b.w += 2; b.a = max(b.a, a)
         elif k == "f":  # a fraction: smaller, stacked on a bar across the line's middle
             zs = _sz(M, z); n, d = _row(N[1], zs, W, M, th, fr), _row(N[2], zs, W, M, th, fr); wb = max(n.w, d.w) + 2; m = -(ih + 1) // 2
             b.put(n, 1 + (wb - n.w) // 2, m - 1 - n.d); b.put(d, 1 + (wb - d.w) // 2, m + 2 + d.a); b.ln(1, m, wb, m); b.w = wb + 2
+        elif k == "lb":  # log to a base: log, the base smaller and lowered, then (what it's of)
+            g = _row([["c", "log"]], z, W, M, th, fr); b.put(g, 0, 0); s = _row(N[1], _sz(M, z), W, M, th, fr); b.put(s, g.w, max(2, s.a // 2))
+            b.put(_row([["g", N[2]]], z, W, M, th, fr), g.w + s.w + 1, 0)
+        elif k == "cur": b.ln(0, -ih - 1, 0, 1); b.w, b.a = 1, ih + 1  # the cursor
+        elif k == "box":  # an empty box to fill in (N[1]: with the cursor in it)
+            w = max(4, ih * 2 // 3); b.ln(0, -ih, w, -ih); b.ln(0, 0, w, 0); b.ln(0, -ih, 0, 0); b.ln(w, -ih, w, 0); b.w, b.a, b.d = w + 2, ih + 1, 1
+            if len(N) > 1: b.ln(2, -ih + 2, 2, -2)
         B.put(b, x0[0], 0); x0[0] += b.w
     flush(); B.w = x0[0]
     return B

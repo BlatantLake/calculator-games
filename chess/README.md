@@ -66,9 +66,9 @@ Saves go in `chsaves.txt` next to the game and stay there.
 
 | File | For | Notes |
 |---|---|---|
-| `chess.py` | fx-CG100 calculator | Uses only the built-in `casioplot` and `random`. Under 300 lines for the calculator. Needs `gamekit.py` (in the `home` folder) next to it. |
+| `chess.py` | fx-CG100 calculator | Uses only the built-in `casioplot` and `random`. Under 300 lines for the calculator. Needs `gamekit.py` and `gameui.py` (in the `home` folder) next to it. |
 | `chesslib.py` | Both | The rules of chess, the CPU and save codes. Copy it to the calculator next to `chess.py`, and keep it next to `chess_pc.py` on PC. |
-| `chess_pc.py` | PC (Windows / Mac / Linux) | Needs only Python 3 with `tkinter`. |
+| `chess_pc.py` | PC (Windows / Mac / Linux) | Needs only Python 3 with `tkinter`. It plays `chess.py` itself, using `plot_pc.py` and `gameui.py` from the `home` folder, so keep the folders together. It sets only the PC keys and the key names on the controls screen. |
 | `chsaves.txt` | PC | Your saved games. The game makes it the first time you save. |
 
 ## Calculator controls

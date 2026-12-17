@@ -33,8 +33,8 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 
 | File | For | Notes |
 |---|---|---|
-| `pack.py` | fx-CG100 calculator | Uses only the built-in `casioplot` and `random`. Under 300 lines for the calculator. Needs `gamekit.py` (in the `home` folder) next to it. |
-| `pack_pc.py` | PC (Windows / Mac / Linux) | Needs only Python 3 with `tkinter`. |
+| `pack.py` | fx-CG100 calculator | Uses only the built-in `casioplot` and `random`. Under 300 lines for the calculator. Needs `gamekit.py` and `gameui.py` (in the `home` folder) next to it. |
+| `pack_pc.py` | PC (Windows / Mac / Linux) | Needs only Python 3 with `tkinter`. It plays `pack.py` itself, using `plot_pc.py` and `gameui.py` from the `home` folder, so keep the folders together. It sets only the PC keys and the key names on the controls screen. |
 
 ## Calculator controls
 

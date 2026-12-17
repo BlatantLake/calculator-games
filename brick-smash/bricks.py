@@ -1,5 +1,6 @@
 # BRICK SMASH (fx-CG100) </> 4/6: move the paddle  OK/EXE/^/8: launch the ball  DEL: pause (in menu: quit)  x: black screen
-from casioplot import *
+try: from casioplot import *
+except ImportError: print("bricks.py is for the calculator. On a PC run bricks_pc.py instead."); raise SystemExit
 try: import homekey as hub  # homekey.py: the home screen (home.py) shares its font measures and pauses this game when HOME is pressed
 except ImportError: hub = None
 from math import sin, cos
@@ -13,19 +14,16 @@ PACE = 0.13  # waits inside play and key loops were tuned when sleep() ran 0.13x
 TICK = 0.01  # the wait after each frame of play (times PACE): raise it to slow the game down, lower it to speed it up
 HELD = 0.0085  # a key read takes ~8.75 ms with no key down but ~0 with one: pad held reads (rd) to match
 # ===================== game (same as PC) =====================
+from gameui import *; use(globals())  # gameui.py: the themes, menus, controls screen, info boxes, key waits and killswitch every game shares
 W, H, PX, PW, BOT, ROW = 384, 192, 188, 188, 182, 82  # screen; menus: panel x and width, window bottom, top button row
 COLS, ROWS, BW, BH, TOP, STRIP, PY = 12, 6, 30, 8, 22, 14, 176  # bricks: per row, rows, width, height, top; top bar height; paddle top
 OK, BACK, LEFT, RIGHT, GO, WHITE = (95, 24), (64, 22), (23, 71), (25, 73), (95, 24, 14, 62), (255, 255, 255)  # GO: launch
 PTS, TWO = (60, 50, 40, 30, 20, 10), 0  # points for a brick in each row; 2 players (taking turns, with the same keys)
-COMMON = ("NIGHT 161a2c 262c4a ecf0fc 8c96c3 ffaa3c eb3c46", "PAPER f0eade ded4c6 463a30 78695a b4461e c82828", "WOOD 281e18 403026 f5ecdc bea58c ffbe46 eb3c3c",  # themes, the same in every game: name, BG, PANEL, TEXT, DIM, ACCENT, BAD
-    "FOREST 122018 203628 e6f5e8 8caf96 f0c850 eb4646", "OCEAN 0a1e2c 143246 e0f4fa 7eaabe 3cdcd2 ff5a5a", "CANDY fce4ec f0c8d8 782850 a05078 c8326e b41e3c",
-    "SUNSET 2a1430 46233f ffe8dc c8968c ff8c50 ff4664", "RETRO 000000 0c1c0c 50ff78 289646 b4ff3c ff5032", "MONO 101010 242424 f0f0f0 969696 f0f0f0 b4b4b4")
 THEMES = ("0a0c1a dcdce6 ffffff eb4650 ff8c3c ffd23c 6edc78 50b4ff b48cff", "ffffff 5a5046 463a30 c8505a d2783c c8a032 50965a 3c78b4 8264aa",  # this game's own colours, in COMMON's order: field, paddle, ball, then the six brick rows
     "140e0a f0dcc8 fff0dc e65a46 f09640 f0c850 8cbe5a 5ab4aa b478c8", "08120c dcf0dc ffffff f06e5a f0a046 f0d250 78d26e 50c8b4 64a0f0",
     "04121e e6f8ff ffffff ff7878 ffaa5a ffdc64 78e6a0 3cdcd2 64a0ff", "fff4f8 782850 c8326e ff82a0 ffaa6e f5cd5a 78d296 64beeb 968cf5",
     "1e0e24 ffe8dc ffffff ff6464 ff9650 ffd25a a0dc78 5ac8c8 d278dc", "000000 50ff78 b4ff3c dcffa0 b4ff3c 8cf080 64dc69 46be55 2ea043",
     "000000 e6e6e6 ffffff f0f0f0 d2d2d2 b4b4b4 969696 787878 5a5a5a")
-def mix(c, d, t): return tuple(int(c[i] + (d[i] - c[i]) * t) for i in range(3))
 def set_theme(n):
     global th, TN, BG, PANEL, TEXT, DIM, ACCENT, BAD, FIELD, PAD, BALL, ROWC, HARD, SEL
     th, t = n, (COMMON[n] + " " + THEMES[n]).split(); c = [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in t[1:]]
@@ -35,11 +33,6 @@ def set_theme(n):
 set_theme(0)
 score, br, SHOWN = [0, 0, 0, 0], [0] * (COLS * ROWS), [0, 0, 0, -1, -1]  # score: P1, best, last, P2; hits left in each brick; top bar
 SHB = [(i, j) for j in range(5) for i in range(5) if (i in (0, 4)) + (j in (0, 4)) < 2]  # the ball: 5x5, corners cut
-def rbox(x, y, w, h, c, j0=0):  # rounded corners, from row j0 down: the middle, then the columns either side
-    rect(x + 2, y + j0, w - 4, h - j0, c)
-    for i, k in ((1, 1), (0, 2)): a = max(j0, k); rect(x + i, y + a, 1, h - k - a, c); rect(x + w - 1 - i, y + a, 1, h - k - a, c)
-def fit(s, w): return "large" if tw(s, "large") <= w else "medium" if tw(s, "medium") <= w else "small"
-def ctext(cx, y, s, c, z): draw_string(cx - tw(s, z) // 2, y, s, c, z)
 def layout(lv):  # the bricks for level lv: a different pattern each level, tougher top rows later on
     k = lv % 4
     for r in range(ROWS):
@@ -91,58 +84,9 @@ def bar(lv, lives, cur):  # the top bar: score(s), level and balls left; only wh
             SHOWN[3 + p] = lives[p]
 def redraw(px, w, lv, lives, cur):  # the whole play screen
     clear_screen(); scene(0, W, STRIP, H); rect(0, 0, W, STRIP, PANEL); SHOWN[:] = [0, 0, 0, -1, -1]; bar(lv, lives, cur); paddle(-1, px, w, PY)
-def stat(k, label, val):
-    w, s = (PW - 6) // 2, str(val); x = PX + k * (w + 6)
-    rbox(x, 34, w, ROW - 38, PANEL)  # ends 4 pixels above row 0, like the gaps between rows
-    ctext(x + w // 2, 38, label, DIM, "small")
-    ctext(x + w // 2, 56, s, TEXT, "medium" if tw(s, "medium") < w - 6 else "small")
 def hud(a, b, la, lb):  # the bricks in a window, title and two numbers in boxes; callers fill menu rows 0-3
     clear_screen(); scene(8, 180, 10, BOT); paddle(-1, 64, 44, PY); ball(0, (98, 140))
-    for x, y, w, h in ((0, 0, W, 10), (0, BOT, W, H - BOT), (0, 10, 8, BOT - 10), (180, 10, W - 180, BOT - 10)):  # BG around the window, and the whole panel:
-        rect(x, y, w, h, BG)  # its boxes all get drawn over it next (one big block draws fastest); then BG in the window's round corners
-    for x, y, w, h in ((8, 10, 172, 172),):
-        for j, k in ((0, 2), (1, 1), (h - 2, 1), (h - 1, 2)): rect(x, y + j, k, 1, BG); rect(x + w - k, y + j, k, 1, BG)
-    ctext(PX + PW // 2, 6, "BRICK SMASH", TEXT, fit("BRICK SMASH", PW))
-    stat(0, la, a); stat(1, lb, b)
-def status(s, c, r):  # one line of info on row r, in a hollow box the shape of a button
-    y, d = ROW + r * 26, mix(DIM, BG, 0.5)
-    rect(PX - 4, y, W - PX + 4, 22, BG); rect(PX + 2, y, PW - 4, 1, d); rect(PX + 2, y + 21, PW - 4, 1, d)  # the outline: top, bottom, then each side
-    for i, a, e in ((1, 1, 2), (1, 20, 21), (0, 2, 20)): rect(PX + i, y + a, 1, e - a, d); rect(PX + PW - 1 - i, y + a, 1, e - a, d)
-    ctext(PX + PW // 2, y + (22 - FM["small"][2]) // 2 - FM["small"][1], s, c, "small")
-def rd(): k = getkey(); k and sleep(HELD); return k  # read the keys; on the calculator a key down reads faster than none, so wait the difference (HELD)
-def press(ok, k=0, n=0):  # wait for a new press of one of the ok keys
-    if AGAIN[0]: return ok[0]  # drawing the screen again after the killswitch: no wait
-    while n < 4: n = 0 if getkey() else n + 1; sleep(0.02 * PACE)  # up 4 reads in a row: keys bounce
-    while k not in ok: k = getkey()
-    return k
-def item(y, s, on):
-    rbox(PX, y, PW, 22, ACCENT if on else PANEL)
-    ctext(PX + PW // 2, y + 4, s, SEL if on else TEXT, "medium")
-def menu(items, sel):
-    y0 = ROW + (4 - len(items)) * 26  # last item ends level with the window
-    for i in range(len(items)): item(y0 + i * 26, items[i], i == sel)
-    while True:
-        show_screen(); k = press((14, 34, 62, 82) + OK + BACK)
-        if k in OK + BACK: return sel if k in OK else -1
-        item(y0 + sel * 26, items[sel], 0)
-        sel = (sel + (1 if k in (34, 82) else -1)) % len(items)
-        item(y0 + sel * 26, items[sel], 1)
-def controls():  # each key as keycaps with what it does beside it, then tips
-    f, z = FM["small"], "small"  # the panel box covers the old menu, all but BG corners
-    def sw(s): return 0, tw(s, z) - 1  # (left, width) of the ink of s
-    if "K" not in FM: FM["K"] = [([(k, sw(k)) for k in s.split()], a, sw(a)) for s, a in KEYS], [(t, sw(t)) for t in TIPS]
-    K, T = FM["K"]; kw = max(sum(w + 11 for k, (l, w) in r) for r, a, b in K)  # a cap is ink + 8 wide, then a gap of 3
-    x = x0 = PX + (PW - kw - 6 - max(b[1] for r, a, b in K)) // 2  # centre the whole block
-    rbox(PX, 34, PW, BOT - 34, PANEL); c, m = mix(PANEL, TEXT, 0.15), (14 - f[2]) // 2 - f[1]
-    y = 34 + (BOT - 34 - 20 * len(KEYS) - 14 * len(TIPS) - 3) // 2
-    for r, a, (l, w) in K:
-        for k, (kl, kw2) in r:
-            rbox(x, y, kw2 + 8, 16, mix(c, (0, 0, 0), 0.4)); rbox(x, y, kw2 + 8, 14, c)  # darker bottom edge
-            draw_string(x + 4 - kl, y + m, k, ACCENT, z); x += kw2 + 11
-        draw_string(x0 + kw + 6 - l, y + m, a, TEXT, z); x, y = x0, y + 20
-    rect(PX + 12, y, PW - 24, 1, mix(DIM, PANEL, 0.5))
-    for i in range(len(T)): draw_string(PX + (PW - T[i][1][1]) // 2 - T[i][1][0], y + 5 + 14 * i, T[i][0], DIM, z)
-    show_screen(); press(OK + BACK)
+    frame("BRICK SMASH", a, b, la, lb)  # (gameui.py: BG round the window, its corners, the title and the two stats)
 def message(lines):  # three lines in a box in the middle of the screen; waits for OK
     m, f = FM["medium"], FM["small"]; h = 66 - m[2] - 2 * f[2]; g, t = h // 4, (H - 66) // 2; y = t + (h - 2 * g) // 2 - g
     rbox(W // 2 - 90, t, 180, 66, PANEL)
@@ -217,7 +161,9 @@ def game(two):  # one game; 2 players take turns, each on their own bricks, unti
         score[1], score[2] = max(score[1], score[0]), score[0]
         hud(score[0], score[1], "SCORE", "BEST"); status("GAME OVER", ACCENT, 0); status("Reached level %d" % (lvs[0] + 1), TEXT, 1)
     return menu(("PLAY AGAIN", "MAIN MENU"), 0) == 0
+SAVE = ("score", "th")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
 def main():
+    use(globals())  # (opened again from the home screen: the shared code works for this game again)
     sel = 0
     while True:
         layout(0); hud(score[1], score[2], "BEST", "LAST")
@@ -228,19 +174,5 @@ def main():
         else:
             keep(rect)(PX, ROW, PW, 22, BG); n = menu(("1 PLAYER", "2 PLAYERS", "BACK"), 0)  # (row 0 is left empty)
             while 0 <= n < 2 and game(n): pass
-KILL, LOG, AGAIN, OFF = 74, [], [0, 0], [0]  # killswitch: the x key blacks out the screen until it's pressed again; LOG: (function, slot, arguments) of the calls that drew the screen; AGAIN: redrawing, in a logged call; OFF: reads left till it's let go
-def keep(f, new=0, slot=lambda a: 0, re=0):  # log f's calls, to draw the screen again after the killswitch (with re instead, if given); new: f paints the whole screen, so the log starts over
-    r = re or f
-    def g(*a):  # a call in the same slot as an earlier one paints over it: only the later one is kept; calls made inside it aren't logged
-        if max(AGAIN): return f(*a)
-        s = slot(a); LOG[:] = [] if new else [e for e in LOG if e[0] != r or e[1] != s]; LOG.append((r, s, a)); AGAIN[1] = 1; v = f(*a); AGAIN[1] = 0; return v
-    return g
-def getkey(gk=getkey):  # read the keys; the killswitch is handled here, so the game never sees it
-    k, on, n = gk(), 0, 0; k, on, OFF[0] = (KILL, 2, 0) if k == 12 and hub and hub.go and hub.go(__name__) else (k, on, OFF[0])  # HOME (12): the home screen, if it opened this game; back here, draw it all again
-    if OFF[0]: OFF[0] = 4 if k == KILL else OFF[0] - 1  # still held from bringing the screen back: ignored until 4 reads without it (keys bounce)
-    if k != KILL or OFF[0]: return 0 if k == KILL else k
-    rect(0, 0, W, H, (0, 0, 0)); show_screen()
-    while on < 2: n = n + 1 if (gk() == KILL) == (on == 1) else 0; on, n = (on + 1, 0) if n > 3 else (on, n); sleep(0.02 * PACE)  # let go, then press it again (4 reads in a row: keys bounce)
-    OFF[0] = 4; AGAIN[0] = 1; [f(*a) for f, s, a in LOG]; AGAIN[0] = 0; show_screen(); return 0  # draw the screen again at once
 hud, ball, status, item, controls, message = keep(hud, 1), keep(ball, re=lambda o, n: ball(0, n)), keep(status, 0, lambda a: a[2]), keep(item, 0, lambda a: a[0]), keep(controls), keep(message)  # the draws the killswitch logs
 if not (hub and hub.go): main()  # (opened from the home screen, it calls main() itself)

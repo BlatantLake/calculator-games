@@ -227,7 +227,8 @@ def alg(m, calc=None, S=None):  # a reply for algebra like expand (x+3)(x-2), or
     try:
         f = [t for t in m.split() if t.replace(".", "", 1).lstrip("-").isdigit()]; r = f and ("round" in m or "fraction" in m and "%" not in m) and rnd(m, f) or more(m); m = r if r and r[0] == " " else m
         if r and r[0] != " ": (S if S is not None and (" an expression" in r or r[:3] == "= (") else {})["x"] = r[2:] if r[0] == "=" else m.strip(); return r  # (S["x"]: the last expression, for "solve it")
-        n = [int(t) for t in m.replace(",", " ").replace("(", " ").replace(")", " ").split() if t.isdigit()]
+        n, q = [int(t) for t in m.replace(",", " ").replace("(", " ").replace(")", " ").split() if t.isdigit()], m.replace(" and ", ",")
+        m = " solve" + m if "=" in q.strip(" =") and not [c for c in CMD if c in m] and [c for c in q if c.isalpha()] and not [i for i in range(len(q)) if q[i] not in "0123456789.+-*/^()=, abcdefghijklmnopqrstuvwxyz" or q[i - 1:i + 1].isalpha()] else m
         for a, b in ((("hcf", "gcd", "highest common", "greatest common"), "HCF"), (("lcm", "lowest common", "least common"), "LCM")):
             if [x for x in a if x in m] and len(n) > 1 and min(n) > 0:
                 g, l = n[0], n[0]
@@ -241,9 +242,8 @@ def alg(m, calc=None, S=None):  # a reply for algebra like expand (x+3)(x-2), or
             p = parse(" ".join(e)); (S or {})["x"] = show(p)
             if c == "complete the square": return square(p)
             if c[:6] == "factor":
-                n, d, F = p.get(ONE, (0, 1)), 2, []
+                n, d, F = p.get(ONE, (0, 1)), 2, []; x = n[0]
                 if list(p) == [ONE] and n[1] == 1 and n[0] > 1:  # a number: its prime factors, like 360 = 2^3 x 3^2 x 5
-                    x = n[0]
                     while x > 1:
                         d, k = d if d * d <= x else x, 0
                         while x % d == 0: x //= d; k += 1
@@ -271,7 +271,7 @@ def alg(m, calc=None, S=None):  # a reply for algebra like expand (x+3)(x-2), or
     return "= %s%sx10^%d" % ("-" if v < 0 else "", num(a), n)
 def fa(n): return [][1] if n != int(n) or n < 0 else 1 if n < 2 else int(n) * fa(n - 1)  # n! ([][1]: an error, for Math ERROR)
 def npr(n, r): return [][1] if r != int(r) or not 0 <= r <= n else fa(n) // fa(n - r)
-FN = {"cbrt": lambda x: -(-x) ** (1 / 3) if x < 0 else x ** (1 / 3),
+FN = {"cbrt": lambda x: -(-x) ** (1 / 3) if x < 0 else x ** (1 / 3), "nroot": lambda n, x: -(-x) ** (1 / n) if x < 0 and n % 2 == 1 else x ** (1 / n), "logb": lambda b, x: log10(x) / log10(b),
       "int": int, "gcd": gcd, "hcf": gcd, "lcm": lambda a, b: a * b // gcd(a, b), "fact": fa, "npr": npr, "ncr": lambda n, r: npr(n, r) // fa(r)}
 def pre(s):  # 5! -> fact(5), 5C2 -> ncr(5,2), 5P2 -> npr(5,2), for chat's calculator; None if neither is in s
     T, i = [], 0

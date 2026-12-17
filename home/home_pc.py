@@ -259,6 +259,9 @@ def tw(s, z):
     return sum(G.get(c, G["?"])[0] for c in s)
 
 
+AW = {_z: {_c: _g[_c][0] for _c in _g} for _z, _g in _GL.items()}  # font -> each character's width (the calculator measures it, like FM)
+
+
 PACE = 1  # on PC sleep() is real time (the calculator uses 0.13, see its file)
 TL = 0  # (the calculator fills strips with a font character; here pixels are quick)
 def rect(x, y, w, h, c, px=0):
@@ -266,8 +269,10 @@ def rect(x, y, w, h, c, px=0):
     for j in range(max(0, y), min(192, y + h)):
         for i in r: sp(i, j, c)
 _HERE, _GAMES = os.path.dirname(os.path.abspath(__file__)), {}  # _GAMES: module name -> that game's process
-def resume(): main()  # (the calculator comes back here after AC)
+def resume(): welcome(); main()  # (the calculator comes back here after AC)
 hub = None  # (the calculator's HOME pausing: on PC each game pauses itself, see the games' files)
+key = getkey  # (the calculator's notes SHIFT here, for SHIFT+AC)
+def keepcode(): note("Save codes are for the calculator"); sleep(1.5)  # on PC the games run as their own windows; their scores last while Home is open
 def launch(e, paused=None):  # open game e in its own window; the home window hides meanwhile. The game's process keeps running (hidden) after you
     _down.clear(); _root.withdraw(); _root.update()  # quit it, so its scores, saves and settings are still there next time
     p, d = _GAMES.get(e[1]), os.path.join(_HERE, "..", e[2])
@@ -279,7 +284,7 @@ def launch(e, paused=None):  # open game e in its own window; the home window hi
     _root.deiconify(); _root.lift(); _root.focus_force(); _root.update(); _down.clear()
 # ===================== home (same as calculator) =====================
 W, H, COLS, CW, RH = 384, 192, 4, 96, 64  # screen, grid columns, cell width and row height (3 rows fill the screen)
-OK, BACK, KILL, WHITE, INK = (95, 24), (64, 22), 74, (255, 255, 255), (0, 0, 0)
+OK, BACK, KILL, WHITE, INK, SAVEK = (95, 24), (64, 22), 74, (255, 255, 255), (0, 0, 0), 21  # SAVEK: the SETTINGS key shows the save code
 MOVE = {14: (0, -1), 34: (0, 1), 23: (-1, 0), 25: (1, 0)}  # arrows
 NUM = (81, 82, 83, 71, 72, 73, 61, 62, 63, 91)  # the keys 1-9 and 0: open app 1-10 straight away
 def hx(h): return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))  # "rrggbb" -> (r, g, b)
@@ -334,14 +339,30 @@ def ic_snake(x, y):  # Snake: a bent green snake with an eye and tongue, and a r
     rect(x + 4, y + 21, 2, 2, K); rect(x + 9, y + 21, 2, 2, K); rect(x + 14, y + 15, 2, 2, K); rect(x + 17, y + 8, 2, 2, K)  # spots
     rect(x + 25, y + 6, 3, 3, WHITE); rect(x + 26, y + 7, 2, 2, INK); rect(x + 30, y + 10, 2, 1, hx("e63c32")); rect(x + 32, y + 9, 1, 1, hx("e63c32")); rect(x + 32, y + 11, 1, 1, hx("e63c32"))  # eye, tongue
     rbox(x + 23, y + 17, 10, 9, hx("e63c32")); rect(x + 27, y + 14, 2, 3, hx("78501e")); rect(x + 29, y + 14, 3, 2, hx("32aa3c")); rect(x + 25, y + 19, 1, 2, hx("ffc8c8"))  # apple
+def ic_fall(x, y):  # Block Fall: a T piece falling into a stack with a gap
+    for c, r, k in ((1, 0, "b45ae6"), (0, 1, "b45ae6"), (1, 1, "b45ae6"), (2, 1, "b45ae6"), (0, 2, "3c78dc"), (0, 3, "3c78dc"), (1, 3, "3c78dc"), (3, 3, "f5c832"), (4, 3, "f5c832"), (4, 2, "f5c832"), (3, 2, "50c850"), (2, 3, "eb4650")):
+        if r > 1 or c < 3: rect(x + 4 + 6 * c, y + 2 + 6 * r + 2 * (r > 1), 5, 5, hx(k))
+    rect(x + 2, y + 27, 32, 1, hx("8c8ca0")); rect(x + 2, y + 2, 1, 26, hx("8c8ca0")); rect(x + 33, y + 8, 1, 20, hx("8c8ca0"))  # the well's sides and floor
+def ic_hop(x, y):  # Road Hop: grass, a road with a dashed line and a red car, the yellow hopper on the grass
+    G = hx("50aa50"); rect(x, y + 1, 26, 7, G); rect(x, y + 22, 36, 6, G); rect(x, y + 8, 36, 14, hx("4a4e5a"))
+    for a in (2, 14, 26): rect(x + a, y + 14, 6, 1, hx("dcdce6"))
+    rect(x + 3, y + 16, 12, 5, hx("e63c3c")); rect(x + 22, y + 9, 10, 4, hx("3c78dc")); rect(x + 16, y + 20, 7, 7, hx("f5c832")); rect(x + 17, y + 19, 5, 9, hx("f5c832")); rect(x + 18, y + 21, 1, 1, INK); rect(x + 20, y + 21, 1, 1, INK)
+def ic_guard(x, y):  # Tower Guard: a stone tower with a red flag shooting at two enemies on the road
+    G = hx("8a8a9a"); rect(x, y + 21, 36, 6, hx("c2a878")); rect(x + 4, y + 8, 13, 13, G); rect(x + 3, y + 5, 3, 3, G); rect(x + 9, y + 5, 3, 3, G); rect(x + 15, y + 5, 3, 3, G)  # road, tower
+    rect(x + 8, y + 11, 5, 6, INK); rect(x + 10, y, 1, 5, INK); rect(x + 11, y, 5, 3, hx("e63c3c"))  # door, flag
+    for a, b in ((19, 12), (22, 15), (25, 18)): rect(x + a, y + b, 2, 2, hx("f0b428"))  # the shot
+    rect(x + 26, y + 21, 5, 5, hx("e63c3c")); rect(x + 32, y + 22, 4, 4, hx("ff9a1e"))  # enemies
 # ---- the apps: name, calculator module, PC folder and file, icon; app n opens with the key n (the 10th with 0) ----
 APPS = (("Block Pack", "pack", "block-pack", "pack_pc.py", ic_pack), ("Boom Valley", "boom", "boom-valley", "boom_pc.py", ic_boom),
         ("Brick Smash", "bricks", "brick-smash", "bricks_pc.py", ic_bricks), ("Calc Chat", "chat", "calc-chat", "chat_pc.py", ic_chat),
         ("Chess", "chess", "chess", "chess_pc.py", ic_chess), ("Mine Finder", "mines", "mine-finder", "mines_pc.py", ic_mines),
         ("Moon Drop", "lander", "moon-drop", "lander_pc.py", ic_lander), ("Number Slide", "slide", "number-slide", "slide_pc.py", ic_slide),
-        ("Paddle Ball", "paddle", "paddle-ball", "paddle_pc.py", ic_paddle), ("Snake", "snake", "snake", "snake_pc.py", ic_snake))
+        ("Paddle Ball", "paddle", "paddle-ball", "paddle_pc.py", ic_paddle), ("Snake", "snake", "snake", "snake_pc.py", ic_snake),
+        ("Block Fall", "fall", "block-fall", "fall_pc.py", ic_fall), ("Road Hop", "hop", "road-hop", "hop_pc.py", ic_hop),
+        ("Tower Guard", "guard", "tower-guard", "guard_pc.py", ic_guard))  # (new games go on the end, so the others keep their numbers)
 SEL = [0]  # the app picked last
-def cell(i): return i % COLS * CW, i // COLS * RH  # top left of app i's cell
+VIEW = [0]  # the top row of apps on the screen (3 rows fit; with more apps, the grid scrolls)
+def cell(i): return i % COLS * CW, (i // COLS - VIEW[0]) * RH  # top left of app i's cell
 def tile(i, on, clean=0):  # app i: its icon (on a black box when picked), its number badge and its name; clean: its place is blank already
     x, y = cell(i); a = APPS[i]; f = FM["medium"]
     if not clean: rect(x + 10, y + 1, 76, 42, WHITE)  # (the name below stays as it is)
@@ -359,31 +380,55 @@ def label(cx, y, s):  # an app's name, all in the medium font: if it's too wide 
 def note(t):  # a message in a box in the middle of the screen
     f, w = FM["medium"], tw(t, "medium") + 16; rbox((W - w) // 2 - 1, 81, w + 2, 30, INK); rbox((W - w) // 2, 82, w, 28, WHITE)
     ctext(W // 2, 96 - f[1] - f[2] // 2, t, INK, "medium"); show_screen()
-def home(sel):  # the whole screen
-    clear_screen()  # (white, and quicker than painting it)
-    for i in range(len(APPS)): tile(i, i == sel, 1)
+def seen(i): return VIEW[0] <= i // COLS < VIEW[0] + 3  # is app i's row on the screen?
+def home(sel):  # the whole screen: the 3 rows of apps round the picked one, and an arrow at the right if there are more above or below
+    clear_screen(); r = sel // COLS; VIEW[0] = min(max(VIEW[0], r - 2), r); n = (len(APPS) + COLS - 1) // COLS  # (white, and quicker than painting it)
+    for i in range(VIEW[0] * COLS, min(len(APPS), (VIEW[0] + 3) * COLS)): tile(i, i == sel, 1)
+    for j in range(4): (VIEW[0] > 0) and rect(W - 4 - j, 19 + j, 2 * j + 1, 1, INK); (VIEW[0] + 3 < n) and rect(W - 4 - j, H - 3 - j, 2 * j + 1, 1, INK)  # (the top one below the badge)
     show_screen()
+def welcome():  # the message in homemsg.py (MSG="..."), in a box over the home screen until a key is pressed; no file or an empty one: nothing
+    try: from homemsg import MSG
+    except Exception: return
+    L = []
+    for part in str(MSG).strip().split("\n"):
+        s = ""
+        for word in part.split():
+            while tw(word, "medium") > W - 40:  # a word wider than the box: cut it
+                n = len(word) - 1
+                while tw(word[:n], "medium") > W - 40: n -= 1
+                if s: L.append(s); s = ""
+                L.append(word[:n]); word = word[n:]
+            if s and tw(s + " " + word, "medium") > W - 40: L.append(s); s = word
+            else: s = s + " " + word if s else word
+        L.append(s)
+    if L == [""]: return
+    home(SEL[0]); L = L[:10]; f = FM["medium"]; w = max([tw(s, "medium") for s in L]) + 24; h = 15 * len(L) + 14; x, y = (W - w) // 2, (H - h) // 2
+    rbox(x - 1, y - 1, w + 2, h + 2, INK); rbox(x, y, w, h, WHITE)
+    for i in range(len(L)): ctext(W // 2, y + 14 + 15 * i - f[1] - f[2] // 2, L[i], INK, "medium")
+    show_screen(); press(tuple(range(12, 96)))
 def press(ok, k=0, n=0):  # wait for a new press of one of the ok keys, handling the killswitch
-    while n < 4: n = 0 if getkey() else n + 1; sleep(0.02 * PACE)  # up 4 reads in a row: keys bounce
+    while n < 4: n = 0 if key() else n + 1; sleep(0.02 * PACE)  # up 4 reads in a row: keys bounce
     while k not in ok:
-        k = getkey()
-        if k == KILL:
+        k = key()
+        if k == KILL and ok != (KILL,):  # (not while waiting for x to come back)
             rect(0, 0, W, H, INK); show_screen(); press((KILL,)); return 0  # black until x is pressed again; 0: draw it all again
     return k
 def main(paused=None, go=None):  # paused: (calculator) the game paused with HOME; picking it again, or DEL, goes back to it. go: open that game at once
     names = [a[1] for a in APPS]; sel = names.index(go or paused) if (go or paused) in names else SEL[0]; home(sel) if go not in names else 0
     while True:
-        k = OK[0] if go in names else press(tuple(MOVE) + OK + BACK + NUM[:len(APPS)] + (KILL,)); go = None
+        k = OK[0] if go in names else press(tuple(MOVE) + OK + BACK + NUM[:len(APPS)] + (KILL, SAVEK)); go = None
         if not k: home(sel)
+        elif k == SAVEK: keepcode(); home(sel)
         elif k in BACK and paused: return
         elif k in BACK: break
         elif k in OK or k in NUM:
-            if k in NUM: tile(sel, 0); sel = NUM.index(k); tile(sel, 1)
+            if k in NUM: o, sel = sel, NUM.index(k); (tile(o, 0), tile(sel, 1)) if seen(sel) else home(sel)
             SEL[0] = sel; show_screen()
             if launch(APPS[sel], paused): return
             home(sel)
         else:
-            d = MOVE[k]; n = (sel + d[0] + d[1] * COLS) % (COLS * 3)  # the grid wraps round
-            while n >= len(APPS): n = (n + d[0] + d[1] * COLS) % (COLS * 3)  # skip the empty cells
-            if n != sel: tile(sel, 0); tile(n, 1); sel = n; show_screen()
+            d = MOVE[k]; a = (len(APPS) + COLS - 1) // COLS * COLS; n = (sel + d[0] + d[1] * COLS) % a  # the grid wraps round
+            while n >= len(APPS): n = (n + d[0] + d[1] * COLS) % a  # skip the empty cells
+            if n != sel and seen(n): tile(sel, 0); tile(n, 1); sel = n; show_screen()
+            elif n != sel: sel = n; home(sel)  # off the screen: scroll to its row
 resume()

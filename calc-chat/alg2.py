@@ -49,7 +49,7 @@ def more(m, calc=None, num=None):  # a reply; or m rewritten (starting with a sp
         if t and t[0] != "0": a, b = fr(t[0]); return "%s = %s%%" % (t[0], g(100 * a / b))
     if "fraction" in m and "%" in w and n: a, b = fr([t for t in w if isn(t)][0]); return "%s%% = %s" % (g(n[0]), fs(a, b * 100))
     if ("factors" in w or "factor" in w and "of" in w) and "prime" not in w and len(n) == 1 and n[0] == int(n[0]) and 0 < n[0] < 1e7:
-        k = int(n[0]); f = [d for d in range(1, int(sqrt(k)) + 1) if k % d == 0]; f += [k // d for d in reversed(f) if d * d != k]
+        k = int(n[0]); f = [d for d in range(1, int(sqrt(k)) + 1) if k % d == 0]; f += [k // d for d in f[::-1] if d * d != k]
         return "Factors of %d: %s" % (k, ", ".join([str(d) for d in f]))
     if "cube root" in m and len(n) == 1: v = abs(n[0]) ** (1 / 3); v = round(v) if abs(round(v) ** 3 - abs(n[0])) < 1e-9 else v; return "= %s" % g(-v if n[0] < 0 else v)
     if "area" in w or "volume" in w or "circumference" in w or "perimeter" in w: r = shape(m, n); return r

@@ -1,5 +1,6 @@
 # BLOCK PACK (fx-CG100) arrows: move  |< >|: other piece  OK/EXE: place  DEL: pause (in menu: quit)  x: black screen
-from casioplot import *
+try: from casioplot import *
+except ImportError: print("pack.py is for the calculator. On a PC run pack_pc.py instead."); raise SystemExit
 try: import homekey as hub  # homekey.py: the home screen (home.py) shares its font measures and pauses this game when HOME is pressed
 except ImportError: hub = None
 from random import randint
@@ -17,17 +18,14 @@ KEYS = (("< > ^ v", "move piece"), ("4 6 8 2", "move piece"), ("|< >|", "other p
 TIPS = ("Fill a row or column", "to clear it for points!")
 PACE, REP = 0.13, (24, 5)  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel; REP: a held key's waits before it repeats
 # ===================== game (same as PC) =====================
+from gameui import *; use(globals())  # gameui.py: the themes, menus, controls screen, info boxes, key waits and killswitch every game shares
 W, H, CS, N, BX, BY = 384, 192, 19, 9, 8, 10  # screen; cell size, cells per side, board corner
 PX, PW, BOT = 188, 188, BY + N * CS + 1  # panel left and width, bottom of the board
-COMMON = ("NIGHT 161a2c 262c4a ecf0fc 8c96c3 ffaa3c eb3c46", "PAPER f0eade ded4c6 463a30 78695a b4461e c82828", "WOOD 281e18 403026 f5ecdc bea58c ffbe46 eb3c3c",  # themes, the same in every game: name, BG, PANEL, TEXT, DIM, ACCENT, BAD
-    "FOREST 122018 203628 e6f5e8 8caf96 f0c850 eb4646", "OCEAN 0a1e2c 143246 e0f4fa 7eaabe 3cdcd2 ff5a5a", "CANDY fce4ec f0c8d8 782850 a05078 c8326e b41e3c",
-    "SUNSET 2a1430 46233f ffe8dc c8968c ff8c50 ff4664", "RETRO 000000 0c1c0c 50ff78 289646 b4ff3c ff5032", "MONO 101010 242424 f0f0f0 969696 f0f0f0 b4b4b4")
 THEMES = ("2e365a 202640 f05a5a faa03c f5d23c 6ed264 46c8d2 5a82f5 b464e6", "c8bcac e2dacc d65a50 e69646 dcbe46 6eaa5a 4696aa 5a6eb4 965aa0",  # this game's own colours, in COMMON's order: board lines, empty cell, the seven block colours
     "5a402c 34261e e65a46 f09640 f0c850 8cbe5a 5ab4aa 6e8cdc b478c8", "2c4a34 1a2c20 f06e5a f0a046 f0d250 78d26e 50c8b4 64a0f0 be8ce6",
     "1e4660 0e2638 ff7878 ffaa5a ffdc64 78e6a0 3cdcd2 64a0ff b48cff", "ecbace f6d6e2 ff82a0 ffaa6e f5cd5a 78d296 64beeb 968cf5 d782eb",
     "5a2d50 3a1c38 ff6464 ff9650 ffd25a a0dc78 5ac8c8 7896f0 d278dc", "145a1e 061006 1e8232 2ea043 46be55 64dc69 8cf080 b4ff3c dcffa0",
     "303030 1e1e1e 787878 8c8c8c a0a0a0 b4b4b4 c8c8c8 dcdcdc f0f0f0")
-def mix(c, d, t): return tuple(int(c[i] + (d[i] - c[i]) * t) for i in range(3))
 def set_theme(n):
     global th, TN, BG, FRAME, EMPTY, PANEL, TEXT, DIM, ACCENT, BAD, BLK, PAL, SEL; th, t = n, (COMMON[n] + " " + THEMES[n]).split(); c = [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in t[1:]]
     TN, (BG, PANEL, TEXT, DIM, ACCENT, BAD, FRAME, EMPTY), BLK = t[0], c[:8], c[8:]
@@ -53,11 +51,6 @@ for p in BASE:
     SHAPES.append(turns)
 def size(p): return max(a for a, b in p) + 1, max(b for a, b in p) + 1
 def corner(j, h): return 2 if j == 0 or j == h - 1 else (1 if j == 1 or j == h - 2 else 0)
-def rbox(x, y, w, h, c, j0=0):  # rounded corners, from row j0 down: the middle, then the columns either side
-    rect(x + 2, y + j0, w - 4, h - j0, c)
-    for i, k in ((1, 1), (0, 2)): a = max(j0, k); rect(x + i, y + a, 1, h - k - a, c); rect(x + w - 1 - i, y + a, 1, h - k - a, c)
-def fit(s, w): return "large" if tw(s, "large") <= w else "medium" if tw(s, "medium") <= w else "small"
-def ctext(cx, y, s, c, z): draw_string(cx - tw(s, z) // 2, y, s, c, z)
 # board cell looks: 0 empty, 1-7 block, 20+b ghost, 40 won't fit, 60+b lit (to be cleared), 80 flash
 def cell(i, s):
     x, y, e = BX + 1 + i % N * CS, BY + 1 + i // N * CS, CS - 1
@@ -97,23 +90,6 @@ def status(s, c, r=3):  # one line of info in a hollow box on row r: the shape o
     rect(PX + 1, y + 2, PW - 2, 18, BG); SHOWN[5 + r] = o  # the inside, taking any old text away
     ctext(PX + PW // 2, y + (22 - FM["small"][2]) // 2 - FM["small"][1], s, c, "small")
 held = [0, 0]  # last key pressed, how many times it has repeated
-def press(ok, rep=()):  # wait for a new key press; a key in rep repeats while it's held
-    t = REP[held[1] > 0] if held[0] in rep else 0  # held: first repeat waits longer
-    while t and getkey() == held[0]: t -= 1; sleep(0.05 * PACE)
-    if held[0] in rep and not t: held[1] += 1; return held[0]
-    if AGAIN[0]: return ok[0]  # drawing the screen again after the killswitch: no wait
-    held[0], held[1], n = 0, 0, 0
-    while n < 4: n = 0 if getkey() else n + 1; sleep(0.02 * PACE)  # up 4 reads in a row: keys bounce
-    while held[0] not in ok: held[0] = getkey()
-    return held[0]
-def item(y, s, on): rbox(PX, y, PW, 22, ACCENT if on else PANEL); ctext(PX + PW // 2, y + 4, s, SEL if on else TEXT, "medium")
-def menu(items, sel):
-    y0 = ROW + (4 - len(items)) * 26  # last item ends level with the board
-    for i in range(len(items)): item(y0 + i * 26, items[i], i == sel)
-    while True:
-        show_screen(); k = press((14, 34, 62, 82) + OK + BACK)
-        if k in OK + BACK: return sel if k in OK else -1
-        item(y0 + sel * 26, items[sel], 0); sel = (sel + (1 if k in (34, 82) else -1)) % len(items); item(y0 + sel * 26, items[sel], 1)
 def fits(g, p, r, c): return all(r + a < N and c + b < N and not g[(r + a) * N + c + b] for a, b in p)
 def room(g, p):  # does shape p fit anywhere on board g
     h, w = size(p); q = [a * N + b for a, b in p]
@@ -208,22 +184,10 @@ def play(best):
                 status("No room left!", ACCENT, 0); status("%d line%s cleared" % (lines, "" if lines == 1 else "s"), TEXT, 1)
                 return score, menu(("PLAY AGAIN", "MAIN MENU"), 0) == 0
 DEMO = [int(x) for x in "110000022100033022004033000044450000000555066700000066770110000722220030000000333"]
-def controls():  # each key as keycaps with what it does beside it, then tips
-    clear_panel(34, [(PX, 34, PW, BOT - 34)]); f, z = FM["small"], "small"
-    def sw(s): return 0, tw(s, z) - 1  # (left, width) of the ink of s
-    if "K" not in FM: FM["K"] = [([(k, sw(k)) for k in s.split()], a, sw(a)) for s, a in KEYS], [(t, sw(t)) for t in TIPS]
-    K, T = FM["K"]; kw = max(sum(w + 11 for k, (l, w) in r) for r, a, b in K)  # a cap is ink + 8 wide, then a gap of 3
-    x = x0 = PX + (PW - kw - 6 - max(b[1] for r, a, b in K)) // 2; y = 34 + (BOT - 34 - 20 * len(KEYS) - 14 * len(TIPS) - 3) // 2  # centre the whole block
-    rbox(PX, 34, PW, BOT - 34, PANEL); c, m = mix(PANEL, TEXT, 0.15), (14 - f[2]) // 2 - f[1]
-    for r, a, (l, w) in K:
-        for k, (kl, kw2) in r:
-            rbox(x, y, kw2 + 8, 16, mix(c, (0, 0, 0), 0.4)); rbox(x, y, kw2 + 8, 14, c)  # darker bottom edge
-            draw_string(x + 4 - kl, y + m, k, ACCENT, z); x += kw2 + 11
-        draw_string(x0 + kw + 6 - l, y + m, a, TEXT, z); x, y = x0, y + 20
-    rect(PX + 12, y, PW - 24, 1, mix(DIM, PANEL, 0.5))
-    for i in range(len(T)): draw_string(PX + (PW - T[i][1][1]) // 2 - T[i][1][0], y + 5 + 14 * i, T[i][0], DIM, z)
-    show_screen(); press(OK + BACK)
-def main(K=[0, 0]):  # K: best and last score, kept for the next time main() runs (from the home screen)
+def controls(): clear_panel(34, [(PX, 34, PW, BOT - 34)]); keycaps()  # the panel cleared, then the shared controls screen
+K = [0, 0]; SAVE = ("K", "th")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
+def main():  # K: best and last score, kept for the next time main() runs (from the home screen)
+    use(globals())  # (opened again from the home screen: the shared code works for this game again)
     scene(); (best, last), sel = K, 0
     while True:
         show_board(DEMO)
@@ -234,21 +198,7 @@ def main(K=[0, 0]):  # K: best and last score, kept for the next time main() run
         elif sel == 2: controls()
         else:
             again = True
-            while again: last, again = play(best); best = max(best, last)
-KILL, LOG, AGAIN, OFF = 74, [], [0, 0], [0]  # killswitch: the x key blacks out the screen until it's pressed again; LOG: (function, slot, arguments) of the calls that drew the screen; AGAIN: redrawing, in a logged call; OFF: reads left till it's let go
-def keep(f, new=0, slot=lambda a: 0, re=0):  # log f's calls, to draw the screen again after the killswitch (with re instead, if given); new: f paints the whole screen, so the log starts over
-    r = re or f
-    def g(*a):  # a call in the same slot as an earlier one paints over it: only the later one is kept; calls made inside it aren't logged
-        if max(AGAIN): return f(*a)
-        s = slot(a); LOG[:] = [] if new else [e for e in LOG if e[0] != r or e[1] != s]; LOG.append((r, s, a)); AGAIN[1] = 1; v = f(*a); AGAIN[1] = 0; return v
-    return g
-def getkey(gk=getkey):  # read the keys; the killswitch is handled here, so the game never sees it
-    k, on, n = gk(), 0, 0; k, on, OFF[0] = (KILL, 2, 0) if k == 12 and hub and hub.go and hub.go(__name__) else (k, on, OFF[0])  # HOME (12): the home screen, if it opened this game; back here, draw it all again
-    if OFF[0]: OFF[0] = 4 if k == KILL else OFF[0] - 1  # still held from bringing the screen back: ignored until 4 reads without it (keys bounce)
-    if k != KILL or OFF[0]: return 0 if k == KILL else k
-    rect(0, 0, W, H, (0, 0, 0)); show_screen()
-    while on < 2: n = n + 1 if (gk() == KILL) == (on == 1) else 0; on, n = (on + 1, 0) if n > 3 else (on, n); sleep(0.02 * PACE)  # let go, then press it again (4 reads in a row: keys bounce)
-    OFF[0] = 4; AGAIN[0] = 1; [f(*a) for f, s, a in LOG]; AGAIN[0] = 0; show_screen(); return 0  # draw the screen again at once
+            while again: last, again = play(best); best = max(best, last); K[:] = [best, last]
 hud, stat, status, item = keep(hud, 1, re=lambda *a: show_board([drawn[:], scene()][0]) or hud(*a)), keep(stat, 0, lambda a: a[0]), keep(status, 0, lambda a: (a + (3,))[2]), keep(item, 0, lambda a: a[0])
 slots, clear_panel, controls = keep(slots), keep(clear_panel, 0, lambda a: a[0]), keep(controls)  # the draws the killswitch logs (hud: the board first, as it shows now)
 if not (hub and hub.go): main()  # (opened from the home screen, it calls main() itself)

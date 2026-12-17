@@ -6,7 +6,7 @@ You don't need it: every game still runs on its own, the same as before.
 
 ## The screen
 
-Each app has its own icon, name and number. Every name is in the same font, the calculator's medium one; a long name has its letters packed a little closer to fit, like the calculator's own HOME screen does. The picked one has a black box behind its icon, like the calculator's. Press an app's number to open it straight away (`0` for the 10th).
+Each app has its own icon, name and number. Every name is in the same font, the calculator's medium one; a long name has its letters packed a little closer to fit, like the calculator's own HOME screen does. The picked one has a black box behind its icon, like the calculator's. Press an app's number to open it straight away (`0` for the 10th). Block Fall, Road Hop and Tower Guard, the newest, sit at the end so the others keep their numbers; pick them with the arrows. Three rows of apps fit on the screen: move down past the third row and the grid scrolls, and a small arrow at the right edge shows there are more apps above or below.
 
 | Tile | Game | Calculator file |
 |---|---|---|
@@ -20,19 +20,40 @@ Each app has its own icon, name and number. Every name is in the same font, the 
 | Number Slide | [Number Slide](../number-slide/) | `slide.py` |
 | Paddle Ball | [Paddle Ball](../paddle-ball/) | `paddle.py` |
 | Snake | [Snake](../snake/) | `snake.py` |
+| Block Fall | [Block Fall](../block-fall/) | `fall.py` |
+| Road Hop | [Road Hop](../road-hop/) | `hop.py` |
+| Tower Guard | [Tower Guard](../tower-guard/) | `guard.py` (with `guarddat.py`) |
 
 ## On the calculator
 
-1. Copy `home.py`, `homekey.py` and `gamekit.py` onto the calculator (and Calc Chat's `chatui.py` with its other files), in the same folder as the games' calculator files (the table above). Copy only the games you want. If a game's file is missing, picking it stops with an import error.
+1. Copy `home.py`, `homemsg.py` (optional), `homekey.py`, `gamekit.py` and `gameui.py` onto the calculator (and Calc Chat's `chatui.py` with its other files), in the same folder as the games' calculator files (the table above). Copy only the games you want. If a game's file is missing, picking it stops with an import error.
 2. Open the **Python** app, pick `home.py` and run it.
 
-`gamekit.py` holds the code every game and the home screen share: the font measuring, `rect` (which fills boxes quickly with rows of solid characters), `tw` (text width) and `sleep`. The calculator compiles each file it loads, so a shared file that's loaded once means each game has about a fifth less to compile when you open it from here. The fonts are measured once, when the home screen first starts, and shared with the games through `homekey.py`, so games opened from it skip their own font measuring. (Run on its own, a game still measures the fonts itself.) The first time you open a game, the calculator has to read and compile its file, which takes a moment; after that it stays loaded, so going between the home screen and that game is quick. Each game keeps its progress between visits: best scores, wins and streaks, theme and settings, and Chess's saved games (save a game, go home, open Chess again and load it).
+`gamekit.py` and `gameui.py` hold the code every game shares. `gamekit.py` has the font measuring, `rect` (which fills boxes quickly with rows of solid characters), `tw` (text width) and `sleep`, and the home screen uses it too. `gameui.py` has the themes, menus, controls screen, key waits and killswitch. The calculator compiles each file it loads. These two are loaded once, so each game has about two fifths less to compile when you open it from here. The fonts are measured once, when the home screen first starts, and shared with the games through `homekey.py`, so games opened from it skip their own font measuring. (Run on its own, a game still measures the fonts itself.) The first time you open a game, the calculator has to read and compile its file, which takes a moment; after that it stays loaded, so going between the home screen and that game is quick. Each game keeps its progress between visits: best scores, wins and streaks, theme and settings, and Chess's saved games (save a game, go home, open Chess again and load it).
 
 ### Stopping, turning off and coming back
 
-Press `AC` anywhere (on the home screen, in a game or in Calc Chat) to stop and go to the Shell; it says `Home stopped. To go back: type R() and press EXE`. Now you can turn the calculator off with `SHIFT` `AC`. The Shell keeps everything in memory while the calculator is off. To come back, open the Python app's Shell, type `R()` (press `ALPHA` then the key with the orange **R**, then `(` and `)`) and press `EXE`: you're back where you were (the home screen, or the game or chat you were in), with every game's scores, settings and saves, and no font measuring. A game you were in opens at its menu: the round you were playing is lost.
+Press `AC` anywhere (on the home screen, in a game or in Calc Chat) to stop and go to the Shell; it says `Home stopped. To go back: type R() and press EXE`, followed by your save code. Now you can turn the calculator off with `SHIFT` `AC`.
+
+**`SHIFT` then `AC` while Home is running** makes the screen go dark straight away, as if the calculator were off, and stops Home the same way `AC` does. Python on the calculator has no way to turn the calculator off or to leave its drawing screen, so this is as close as a script can get: the calculator's own auto power-off turns it off after a while, or press `BACK` (to the Shell) and `SHIFT` `AC` to turn it off at once. Home counts it as `SHIFT` `AC` when `AC` comes within about 2 seconds of `SHIFT`. The Shell keeps everything in memory while the calculator is off. To come back, open the Python app's Shell, type `R()` (press `ALPHA` then the key with the orange **R**, then `(` and `)`) and press `EXE`: you're back where you were (the home screen, or the game or chat you were in), with every game's scores, settings and saves, and no font measuring. A game you were in opens at its menu: the round you were playing is lost.
 
 Two things clear that memory: opening the Editor (or running a file from it) and using another calculator app. After that, run `home.py` again; it starts fresh. Turning the calculator off while a game is running stops the script without warning, so press `AC` first. Whether `AC` can be caught like this depends on the calculator's Python: if it ever stops at a `KeyboardInterrupt` message instead, `R()` still works, but you start on the home screen.
+
+### Startup message
+
+When Home starts, it shows the text in `homemsg.py` in a box; press any key to close it. Edit the text between the quotes (long lines wrap, up to 10 lines are shown). `MSG = """"""` or no file shows nothing. The calculator and PC versions read the same file.
+
+### Keeping scores after leaving the Python app
+
+The calculator won't let a Python script write files, and leaving the Python app (or opening the Editor) wipes everything the games remember. A file you type yourself is the one thing that lasts, so Home can turn every game's scores and settings into a **save code** of digits for you to type in:
+
+1. On the home screen, press `SETTINGS` (key code 21, the first key of the second row at the top; matched from a photo of the keys, not yet tried on the calculator). The save code screen shows the code, like `S="10000 00000 01444 32101 31414"`. It's also printed in the Shell whenever Home stops with `AC`.
+2. In the Python app's Editor, make a new file called `homesave.py` and type that one line into it, quotes and all. The spaces are only there to make it easier to read: type them or leave them out.
+3. Run `home.py` as usual. Each time Home starts fresh, it reads `homesave.py` and every game you open gets its saved scores and theme back.
+
+When you've set new best scores, make a new code and type it over the old line. If you mistype a digit, the code's last two digits (a check) won't match and Home says `homesave.py: its code is wrong` instead of loading nonsense; fix the line and run `home.py` again.
+
+What each game keeps: its best (and last) scores or wins, its theme, and a few settings (Block Fall's start level, Number Slide's new-tile setting, Tower Guard's maps won, best waves and AUTO WAVES). Chess keeps its won/lost/drawn count and theme; its saved games still use Chess's own codes. Calc Chat keeps nothing. Nothing is lost if `homesave.py` is missing: Home just starts fresh.
 
 The **VARIABLE** menu may be empty after `AC`, so type `R()` rather than looking for `resume()` there. `r()` and `resume()` work too. If the Shell says `NameError`, type `from home import *` and press `EXE`, then `R()`.
 
@@ -46,11 +67,13 @@ Every game you open stays in the calculator's memory until the Shell is cleared.
 
 | Key | What it does |
 |---|---|
-| `^` `v` `<` `>` | Pick a game (`<` and `>` wrap round within a row) |
+| `^` `v` `<` `>` | Pick a game (past the end of a row, `<` and `>` go on to the next row; the grid wraps round, and scrolls when there are more than 3 rows) |
 | `OK` or `EXE`, or the game's number `1`-`9`, `0` | Open the picked game |
 | `HOME` (in a game) | Pause the game and show the home screen; pick the game again (or press `DEL`) to carry on |
 | `DEL` | Leave the home screen |
 | `AC` | Stop and go to the Shell; type `R()` and press `EXE` to come back |
+| `SHIFT` then `AC` | Stop and go dark at once, as if off (see above) |
+| `SETTINGS` | Show the save code (see [Keeping scores](#keeping-scores-after-leaving-the-python-app)) |
 | `×` | Killswitch: the screen goes black at once; press `×` again to bring it back |
 
 ## On PC
@@ -73,6 +96,6 @@ Each game opens in its own window and the home window hides until you quit the g
 
 ## Making changes
 
-As with the games, everything below the comment line containing `home (same as` is the same in `home.py` and `home_pc.py`. Above it, `launch()` and `resume()` differ. On the calculator `launch()` imports the game's module (once) and calls its `main()`: a game's last line, `if not (hub and hub.go): main()`, runs it only when it's run on its own. `suspend()` runs the home screen when a game's HOME key calls `homekey.go`, and `resume()` runs Home, catches `AC` and remembers in `AT` where it was. On PC each game runs as its own process: quitting or pressing HOME hides its window until the home screen sends it `open`.
+Unlike the games (whose PC versions run the calculator file itself), the home screen keeps two copies: everything below the comment line containing `home (same as` is the same in `home.py` and `home_pc.py`, so change both. Above it, `launch()` and `resume()` differ. On the calculator `launch()` imports the game's module (once) and calls its `main()`: a game's last line, `if not (hub and hub.go): main()`, runs it only when it's run on its own. `suspend()` runs the home screen when a game's HOME key calls `homekey.go`, and `resume()` runs Home, catches `AC` and remembers in `AT` where it was. On PC each game runs as its own process: quitting or pressing HOME hides its window until the home screen sends it `open`.
 
-To add a game, end its calculator file with that same last line, add a line to `APPS` (name, calculator module, PC folder, PC file, icon function) and write its `ic_` icon function. It draws a 36×28 picture; keep its top-right corner clear for the number badge. The grid has 4 columns and 3 rows. Only the first 10 apps get a number key and badge.
+To add a game, write its calculator file like the others. Load the shared code at the top of the game part (`from gameui import *; use(globals())`), call `use(globals())` again at the start of `main()`, and end the file with that same last line. Give it a short `_pc.py` like the others (window title, PC keys, `KEYS` and `TIPS` with PC key names). Then add a line to `APPS` (name, calculator module, PC folder, PC file, icon function) at the end, so the other games keep their number keys and save codes stay readable, and write its `ic_` icon function. To have the game's scores in the save code, give it a `SAVE` tuple of global names, each holding a number or a list of numbers (lists are filled in place); include `"th"` for its theme and Home calls its `set_theme` after loading. It draws a 36×28 picture; keep its top-right corner clear for the number badge. The grid has 4 columns, and 3 rows fit on the screen; with more apps it scrolls by rows. Only the first 10 apps get a number key and badge.

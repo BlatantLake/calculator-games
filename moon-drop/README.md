@@ -10,8 +10,10 @@ From high up you see the whole moonscape, with your lander as a tiny dot. When y
 
 While you fly, the whole screen is the moon, with two speed readouts at the top:
 
-- **Top left (X):** how fast you are moving sideways, with `<` or `>` for the direction.
-- **Top right (Y):** how fast you are moving up or down, with `^` or `v` for the direction.
+- **Top left (X):** how fast you are moving sideways, with `<` or `>` for the direction first (for example `X > 1.2`).
+- **Top right (Y):** how fast you are moving up or down, with `^` or `v` for the direction first.
+
+The zoomed-in view is drawn as cheaply as possible, so it plays at about the same speed as the far view: the readouts only repaint the digits that changed, the lander is only redrawn when it moves a whole pixel (just the flame flickers otherwise), and the moon's dust dots sit in a thin band under the surface, with plain rock below, so moving the view repaints far fewer pixels.
 
 To land, you need to be going sideways at 2.0 or less and down at 3.0 or less.
 
@@ -54,8 +56,8 @@ After a crash, the screen tells you why. Pick **PLAY AGAIN** or **MAIN MENU**.
 
 | File | For | Notes |
 |---|---|---|
-| `lander.py` | fx-CG100 calculator | Uses only the built-in `casioplot`, `math`, `random`. Under 300 lines for the calculator. Needs `gamekit.py` (in the `home` folder) next to it. |
-| `lander_pc.py` | PC (Windows / Mac / Linux) | Needs only Python 3 with `tkinter`. |
+| `lander.py` | fx-CG100 calculator | Uses only the built-in `casioplot`, `math`, `random`. Under 300 lines for the calculator. Needs `gamekit.py` and `gameui.py` (in the `home` folder) next to it. |
+| `lander_pc.py` | PC (Windows / Mac / Linux) | Needs only Python 3 with `tkinter`. It plays `lander.py` itself, using `plot_pc.py` and `gameui.py` from the `home` folder, so keep the folders together. It sets only the PC keys and the key names on the controls screen. |
 
 ## Calculator controls
 

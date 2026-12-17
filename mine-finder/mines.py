@@ -1,5 +1,6 @@
 # MINE FINDER (fx-CG100) arrows: move  OK/EXE: open  |< 5 >|: flag  DEL: pause (in menu: quit)  x: black screen
-from casioplot import *
+try: from casioplot import *
+except ImportError: print("mines.py is for the calculator. On a PC run mines_pc.py instead."); raise SystemExit
 try: import homekey as hub  # homekey.py: the home screen (home.py) shares its font measures and pauses this game when HOME is pressed
 except ImportError: hub = None
 from random import randint
@@ -10,18 +11,15 @@ KEYS = (("< > ^ v", "move cursor"), ("4 6 8 2", "move cursor"), ("OK EXE", "open
 TIPS = ("A number counts the mines", "in the 8 cells around it.")
 PACE, REP = 0.13, (24, 5)  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel; REP: a held key's waits before it repeats
 # ===================== game (same as PC) =====================
+from gameui import *; use(globals())  # gameui.py: the themes, menus, controls screen, info boxes, key waits and killswitch every game shares
 W, H = 384, 192
 PX, PW, BOT = 188, 188, 182  # panel left and width, bottom of the panel's rows
 LV = (("EASY", 9, 10, 19), ("MEDIUM", 12, 22, 14), ("HARD", 16, 40, 11))  # name, cells per side, mines, cell size
-COMMON = ("NIGHT 161a2c 262c4a ecf0fc 8c96c3 ffaa3c eb3c46", "PAPER f0eade ded4c6 463a30 78695a b4461e c82828", "WOOD 281e18 403026 f5ecdc bea58c ffbe46 eb3c3c",  # themes, the same in every game: name, BG, PANEL, TEXT, DIM, ACCENT, BAD
-    "FOREST 122018 203628 e6f5e8 8caf96 f0c850 eb4646", "OCEAN 0a1e2c 143246 e0f4fa 7eaabe 3cdcd2 ff5a5a", "CANDY fce4ec f0c8d8 782850 a05078 c8326e b41e3c",
-    "SUNSET 2a1430 46233f ffe8dc c8968c ff8c50 ff4664", "RETRO 000000 0c1c0c 50ff78 289646 b4ff3c ff5032", "MONO 101010 242424 f0f0f0 969696 f0f0f0 b4b4b4")
 THEMES = ("2e365a 4a5690 20263e 64b4ff 6edc78 ff6e6e c88cff ffb43c 50dcdc f0f0f0 a0a0b4", "c8bcac d8ccba faf6ee 2850c8 2a8c3c c82828 1e2878 8c2814 1e8282 302820 787068",
     "5a402c 8c6446 34261e 78b4ff 8cd26e ff7864 d2a0ff ffc850 64dcd2 fff0dc b4a08c", "284230 3c6448 1a2c20 78c8ff 8ce678 ff7864 d2a0ff ffc850 64e6d2 f5f5dc a0b4a0",
     "1e4660 2e6482 0e2638 64c8ff 78e6a0 ff7878 c8a0ff ffc864 3cdcd2 f0faff 8cb4c8", "ecbacc f0b4cc fff4f8 3c64d2 28965a d23246 6432a0 a0461e 1e8c96 501e3c 8c6478",
     "5a2d50 7a3c6a 3a1c38 78b4ff 8ce68c ff6e6e d2a0ff ffc850 64dcdc fff0e6 c8a0b4", "145a1e 1e6e28 061006 50ff78 b4ff3c ff5032 3cdcd2 ffdc3c dcffa0 ffffff 289646",
     "3c3c3c 5a5a5a 1e1e1e ffffff e6e6e6 d2d2d2 bebebe aaaaaa 969696 828282 6e6e6e")  # this game's own colours, in COMMON's order: FRAME, COVER, EMPTY, then the colours of the numbers 1-8
-def mix(c, d, t): return tuple(int(c[i] + (d[i] - c[i]) * t) for i in range(3))
 def set_theme(n):
     global th, TN, BG, FRAME, COVER, EMPTY, PANEL, TEXT, DIM, ACCENT, BAD, NUM, HI, LO, SEL
     th, t = n, (COMMON[n] + " " + THEMES[n]).split(); c = [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in t[1:]]
@@ -35,11 +33,6 @@ BACK, OK = (64, 22), (95, 24)  # DEL and back keys, EXE and OK
 def nbrs(i, n):  # the cells around cell i on an n x n board
     r, c = divmod(i, n)
     return [a * n + b for a in (r - 1, r, r + 1) for b in (c - 1, c, c + 1) if 0 <= a < n and 0 <= b < n and (a, b) != (r, c)]
-def rbox(x, y, w, h, c, j0=0):  # rounded corners, from row j0 down: the middle, then the columns either side
-    rect(x + 2, y + j0, w - 4, h - j0, c)
-    for i, k in ((1, 1), (0, 2)): a = max(j0, k); rect(x + i, y + a, 1, h - k - a, c); rect(x + w - 1 - i, y + a, 1, h - k - a, c)
-def fit(s, w): return "large" if tw(s, "large") <= w else "medium" if tw(s, "medium") <= w else "small"
-def ctext(cx, y, s, c, z): draw_string(cx - tw(s, z) // 2, y, s, c, z)
 def geo(n):  # set up the board for level n and draw it
     global N, CS, BX, BY, NB, FONT, drawn
     N, CS = LV[n][1], LV[n][3]; s = N * CS + 1
@@ -96,26 +89,6 @@ def status(s, c, r=3):  # one line of info in a hollow box on row r: the shape o
     rect(PX + 1, y + 2, PW - 2, 18, BG); SHOWN[5 + r] = o  # the inside, taking any old text away
     ctext(PX + PW // 2, y + (22 - FM["small"][2]) // 2 - FM["small"][1], s, c, "small")
 held = [0, 0]  # last key pressed, how many times it has repeated
-def press(ok, rep=()):  # wait for a new key press; a key in rep repeats while it's held
-    t = REP[held[1] > 0] if held[0] in rep else 0  # held: first repeat waits longer
-    while t and getkey() == held[0]: t -= 1; sleep(0.05 * PACE)
-    if held[0] in rep and not t: held[1] += 1; return held[0]
-    if AGAIN[0]: return ok[0]  # drawing the screen again after the killswitch: no wait
-    held[0], held[1], n = 0, 0, 0
-    while n < 4: n = 0 if getkey() else n + 1; sleep(0.02 * PACE)  # up 4 reads in a row: keys bounce
-    while held[0] not in ok: held[0] = getkey()
-    return held[0]
-def item(y, s, on):
-    rbox(PX, y, PW, 22, ACCENT if on else PANEL)
-    ctext(PX + PW // 2, y + 4, s, SEL if on else TEXT, "medium")
-def menu(items, sel):
-    y0 = ROW + (4 - len(items)) * 26  # last item ends level with the board
-    for i in range(len(items)): item(y0 + i * 26, items[i], i == sel)
-    while True:
-        show_screen(); k = press((14, 34, 62, 82) + OK + BACK)
-        if k in OK + BACK: return sel if k in OK else -1
-        item(y0 + sel * 26, items[sel], 0); sel = (sel + (1 if k in (34, 82) else -1)) % len(items)
-        item(y0 + sel * 26, items[sel], 1)
 def hud(a, b, la="MINES", lb="SAFE LEFT"):  # title and stats, the 4 rows cleared below them
     clear_panel(0, [(PX + k * 97, 34, 91, ROW - 38) for k in (0, 1)] + ROWS)
     ctext(PX + PW // 2, 6, "MINE FINDER", TEXT, fit("MINE FINDER", PW))
@@ -191,26 +164,13 @@ def play(n, rec):  # one game of level n; True to play again
             status("BOOM! You hit a mine" if boom else "CLEARED! Well done", BAD if boom else ACCENT, 0)
             status("Wins: %d of %d" % tuple(rec[n][:2]), TEXT, 1)
             return menu(("PLAY AGAIN", "MAIN MENU"), 0) == 0
-def controls():  # each key as keycaps with what it does beside it, then tips
-    clear_panel(34, [(PX, 34, PW, BOT - 34)]); f, z = FM["small"], "small"
-    def sw(s): return 0, tw(s, z) - 1  # (left, width) of the ink of s
-    if "K" not in FM: FM["K"] = [([(k, sw(k)) for k in s.split()], a, sw(a)) for s, a in KEYS], [(t, sw(t)) for t in TIPS]
-    K, T = FM["K"]; kw = max(sum(w + 11 for k, (l, w) in r) for r, a, b in K)  # a cap is ink + 8 wide, then a gap of 3
-    x = x0 = PX + (PW - kw - 6 - max(b[1] for r, a, b in K)) // 2  # centre the whole block
-    rbox(PX, 34, PW, BOT - 34, PANEL); c, m = mix(PANEL, TEXT, 0.15), (14 - f[2]) // 2 - f[1]
-    y = 34 + (BOT - 34 - 20 * len(KEYS) - 14 * len(TIPS) - 3) // 2
-    for r, a, (l, w) in K:
-        for k, (kl, kw2) in r:
-            rbox(x, y, kw2 + 8, 16, mix(c, (0, 0, 0), 0.4)); rbox(x, y, kw2 + 8, 14, c)  # darker bottom edge
-            draw_string(x + 4 - kl, y + m, k, ACCENT, z); x += kw2 + 11
-        draw_string(x0 + kw + 6 - l, y + m, a, TEXT, z); x, y = x0, y + 20
-    rect(PX + 12, y, PW - 24, 1, mix(DIM, PANEL, 0.5))
-    for i in range(len(T)): draw_string(PX + (PW - T[i][1][1]) // 2 - T[i][1][0], y + 5 + 14 * i, T[i][0], DIM, z)
-    show_screen(); press(OK + BACK)
+def controls(): clear_panel(34, [(PX, 34, PW, BOT - 34)]); keycaps()  # the panel cleared, then the shared controls screen
 DM = (3, 11, 13, 30, 31, 42, 56, 61, 66, 79)  # the main menu's board: mines, flagged; bottom right still covered
 DEMO = [(9 if i // 9 > 5 and i % 9 > 4 else (10 if i in DM else sum([1 for j in nbrs(i, 9) if j in DM]))) for i in range(81)]
 DEMO[40] += 20
-def main(rec=[[0, 0, 0, 0] for i in range(3)]):  # rec, each level: wins, games played, win streak, best streak (kept for the next time main() runs)
+REC = [[0, 0, 0, 0] for i in range(3)]; SAVE = ("REC", "th")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
+def main(rec=REC):  # rec, each level: wins, games played, win streak, best streak (kept for the next time main() runs)
+    use(globals())  # (opened again from the home screen: the shared code works for this game again)
     lv, sel = 0, 0
     geo(0)
     while True:
@@ -227,20 +187,6 @@ def main(rec=[[0, 0, 0, 0] for i in range(3)]):  # rec, each level: wins, games 
             lv = k
             while play(lv, rec): pass
             geo(0)
-KILL, LOG, AGAIN, OFF = 74, [], [0, 0], [0]  # killswitch: the x key blacks out the screen until it's pressed again; LOG: (function, slot, arguments) of the calls that drew the screen; AGAIN: redrawing, in a logged call; OFF: reads left till it's let go
-def keep(f, new=0, slot=lambda a: 0, re=0):  # log f's calls, to draw the screen again after the killswitch (with re instead, if given); new: f paints the whole screen, so the log starts over
-    r = re or f
-    def g(*a):  # a call in the same slot as an earlier one paints over it: only the later one is kept; calls made inside it aren't logged
-        if max(AGAIN): return f(*a)
-        s = slot(a); LOG[:] = [] if new else [e for e in LOG if e[0] != r or e[1] != s]; LOG.append((r, s, a)); AGAIN[1] = 1; v = f(*a); AGAIN[1] = 0; return v
-    return g
-def getkey(gk=getkey):  # read the keys; the killswitch is handled here, so the game never sees it
-    k, on, n = gk(), 0, 0; k, on, OFF[0] = (KILL, 2, 0) if k == 12 and hub and hub.go and hub.go(__name__) else (k, on, OFF[0])  # HOME (12): the home screen, if it opened this game; back here, draw it all again
-    if OFF[0]: OFF[0] = 4 if k == KILL else OFF[0] - 1  # still held from bringing the screen back: ignored until 4 reads without it (keys bounce)
-    if k != KILL or OFF[0]: return 0 if k == KILL else k
-    rect(0, 0, W, H, (0, 0, 0)); show_screen()
-    while on < 2: n = n + 1 if (gk() == KILL) == (on == 1) else 0; on, n = (on + 1, 0) if n > 3 else (on, n); sleep(0.02 * PACE)  # let go, then press it again (4 reads in a row: keys bounce)
-    OFF[0] = 4; AGAIN[0] = 1; [f(*a) for f, s, a in LOG]; AGAIN[0] = 0; show_screen(); return 0  # draw the screen again at once
 hud, stat, status = keep(hud, 1, re=lambda *a: show_board([drawn[:], scene()][0]) or hud(*a)), keep(stat, 0, lambda a: a[0]), keep(status, 0, lambda a: (a + (3,))[2])  # the draws the killswitch logs (hud: the board first, as it shows now)
 item, clear_panel, controls = keep(item, 0, lambda a: a[0]), keep(clear_panel, 0, lambda a: a[0]), keep(controls)
 if not (hub and hub.go): main()  # (opened from the home screen, it calls main() itself)

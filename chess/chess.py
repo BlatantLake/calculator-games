@@ -1,5 +1,6 @@
 # CHESS (fx-CG100) arrows: move cursor  |< >|: next piece  OK/EXE: pick / move  DEL: pause (in menu: quit)  x: black screen
-from casioplot import *
+try: from casioplot import *
+except ImportError: print("chess.py is for the calculator. On a PC run chess_pc.py instead."); raise SystemExit
 try: import homekey as hub  # homekey.py: the home screen (home.py) shares its font measures and pauses this game when HOME is pressed
 except ImportError: hub = None
 try: sorted  # the calculator's Python leaves out some builtins; fill it in if missing
@@ -11,14 +12,11 @@ TIPS = ("Pause menu: undo or save",)
 SAVES = "chsaves.txt"  # saved games: a name and a code on each line
 PACE, REP = 0.13, (32, 8)  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel; REP: a held key's waits before it repeats
 # ===================== game (same as PC) =====================
+from gameui import *; use(globals())  # gameui.py: the themes, menus, controls screen, info boxes, key waits and killswitch every game shares
 W, H, CS, BX, BY = 384, 192, 21, 8, 11  # screen, board cell size and corner
 PX, PW, BOT, ROW = 188, 188, BY + 8 * CS + 1, BY + 8 * CS - 99  # panel left, width; board bottom; top of the 4 rows
-COMMON = ("NIGHT 161a2c 262c4a ecf0fc 8c96c3 ffaa3c eb3c46", "PAPER f0eade ded4c6 463a30 78695a b4461e c82828", "WOOD 281e18 403026 f5ecdc bea58c ffbe46 eb3c3c",  # themes, the same in every game: name, BG, PANEL, TEXT, DIM, ACCENT, BAD
-    "FOREST 122018 203628 e6f5e8 8caf96 f0c850 eb4646", "OCEAN 0a1e2c 143246 e0f4fa 7eaabe 3cdcd2 ff5a5a", "CANDY fce4ec f0c8d8 782850 a05078 c8326e b41e3c",
-    "SUNSET 2a1430 46233f ffe8dc c8968c ff8c50 ff4664", "RETRO 000000 0c1c0c 50ff78 289646 b4ff3c ff5032", "MONO 101010 242424 f0f0f0 969696 f0f0f0 b4b4b4")
 THEMES = ("2e365a a0aed6 58689e", "c8bcac faf6ee c4b6a0", "5a402c eed8b2 b58863", "3c5042 ebecd0 779556", "1e4660 c8e6f0 4a8caa",  # this game's own colours, in COMMON's order: FRAME, LIGHT and DARK squares
     "ecbacc fff0f5 e6a0be", "5a2d50 ffdcc8 c8786e", "145a1e 78c88c 1e5a28", "3c3c3c dcdcdc 787878")
-def mix(c, d, t): return tuple(int(c[i] + (d[i] - c[i]) * t) for i in range(3))
 def set_theme(n):
     global th, TN, BG, FRAME, LIGHT, DARK, PANEL, TEXT, DIM, ACCENT, BAD, SEL
     th, t = n, (COMMON[n] + " " + THEMES[n]).split(); TN, (BG, PANEL, TEXT, DIM, ACCENT, BAD, FRAME, LIGHT, DARK) = t[0], [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in t[1:]]
@@ -50,7 +48,6 @@ def rbox(x, y, w, h, c, f=None):  # box with rounded corners; f: fill colour ins
     if f is None: rect(x + 2, y, w - 4, h, c); S = ((1, 1, h - 1, c), (0, 2, h - 2, c))  # (column, from row, to row, colour)
     else: rect(x + 3, y + 1, w - 6, h - 2, f); rect(x + 2, y, w - 4, 1, c); rect(x + 2, y + h - 1, w - 4, 1, c); S = ((0, 2, h - 2, c), (1, 1, 3, c), (1, 3, h - 3, f), (1, h - 3, h - 1, c), (2, 1, 2, c), (2, 2, h - 2, f), (2, h - 2, h - 1, c))
     for i, a, b, e in S: rect(x + i, y + a, 1, b - a, e); rect(x + w - 1 - i, y + a, 1, b - a, e)
-def ctext(cx, y, s, c, z): draw_string(cx - tw(s, z) // 2, y, s, c, z)
 def cell(i, v):  # v: piece, look (1 last move, 2 picked, 3 king in check), cursor, can move here
     (p, look, cur, dot), x, y = v, BX + 1 + i % 8 * CS, BY + 1 + i // 8 * CS
     c = LIGHT if (i // 8 + i % 8) % 2 == 0 else DARK; c = mix(c, BAD if look == 3 else ACCENT, (0.35, 0.6, 0.6)[look - 1]) if look else c
@@ -73,25 +70,12 @@ def stat(k, label, val):
     w, s, x = (PW - 6) // 2, str(val), PX + k * (PW // 2 + 3); rbox(x, 34, w, ROW - 38, PANEL); ctext(x + w // 2, 38, label, DIM, "small"); ctext(x + w // 2, 56, s, TEXT, "medium" if tw(s, "medium") < w - 6 else "small")
 def status(s, c, r=3):  # one line of info on row r, in a hollow box the shape of a button
     if fresh(4 + r, (s, c)): y = ROW + r * 26; rbox(PX, y, PW, 22, mix(DIM, BG, 0.5), BG); ctext(PX + PW // 2, y + (22 - FM["small"][2]) // 2 - FM["small"][1], s, c, "small")
-def press(ok, rep=()):  # wait for a new key press; a key in rep repeats while it's held
-    t = REP[held[1] > 0] if held[0] in rep else 0  # held: first repeat waits longer
-    while t and getkey() == held[0]: t -= 1; sleep(0.05 * PACE)
-    if held[0] in rep and not t: held[1] += 1; return held[0]
-    if AGAIN[0]: return ok[0]  # drawing the screen again after the killswitch: no wait
-    held[0], held[1], n = 0, 0, 0
-    while n < 4: n = 0 if getkey() else n + 1; sleep(0.02 * PACE)  # up 4 reads in a row: keys bounce
-    while held[0] not in ok: held[0] = getkey()
-    return held[0]
 def item(y, s, on):
     if fresh(4 + (y - ROW) // 26, (s, on)): rbox(PX, y, PW, 22, ACCENT if on else PANEL); ctext(PX + PW // 2, y + 4, s, SEL if on else TEXT, "medium")
 def menu(items, sel):
     y0 = ROW + (4 - len(items)) * 26  # last item ends level with the board
     if y0 < ROW: keep(rect)(PX - 4, 34, W - PX + 4, y0 - 34, BG); pan[2] = 0  # 5 items: the first covers the stats (pan[3] is its key; 0: hud clears it)
-    for i in range(len(items)): item(y0 + i * 26, items[i], i == sel)
-    while True:
-        show_screen(); k = press((14, 34, 62, 82) + OK + BACK)
-        if k in OK + BACK: return sel if k in OK else -1
-        item(y0 + sel * 26, items[sel], 0); sel = (sel + (1 if k in (34, 82) else -1)) % len(items); item(y0 + sel * 26, items[sel], 1)
+    import gameui; return gameui.menu(items, sel)  # then the shared menu (with this game's item)
 def hud(a, b, la, lb, title="CHESS"):
     if fresh(0, th): clear_panel(0); pan[1:] = [None] * 7  # first time or a new theme
     elif pan[1] != title: rect(PX - 4, 0, W - PX + 4, 34, BG)
@@ -209,28 +193,16 @@ def load(info):  # pick a saved game, or type a code: (mode, moves), or None; in
         g = dec(c) if c else None
         if g: return g
         if c: say(["That code isn't a saved game.", "Check it and try again."])
-def controls():  # each key as keycaps with what it does beside it, then tips
-    pan[0] = None; clear_panel(34); f, z = FM["small"], "small"
-    def sw(s): return 0, tw(s, z) - 1  # (left, width) of the ink of s
-    if "K" not in FM: FM["K"] = [([(k, sw(k)) for k in s.split()], a, sw(a)) for s, a in KEYS], [(t, sw(t)) for t in TIPS]
-    K, T = FM["K"]; kw = max(sum(w + 11 for k, (l, w) in r) for r, a, b in K)  # a cap is ink + 8 wide, then a gap of 3
-    x = x0 = PX + (PW - kw - 6 - max(b[1] for r, a, b in K)) // 2; y = 34 + (BOT - 34 - 20 * len(KEYS) - 14 * len(TIPS) - 3) // 2  # centre the whole block
-    rbox(PX, 34, PW, BOT - 34, PANEL); c, m = mix(PANEL, TEXT, 0.15), (14 - f[2]) // 2 - f[1]
-    for r, a, (l, w) in K:
-        for k, (kl, kw2) in r:
-            rbox(x, y, kw2 + 8, 16, mix(c, (0, 0, 0), 0.4)); rbox(x, y, kw2 + 8, 14, c)  # darker bottom edge
-            draw_string(x + 4 - kl, y + m, k, ACCENT, z); x += kw2 + 11
-        draw_string(x0 + kw + 6 - l, y + m, a, TEXT, z); x, y = x0, y + 20
-    rect(PX + 12, y, PW - 24, 1, mix(DIM, PANEL, 0.5))
-    for i in range(len(T)): draw_string(PX + (PW - T[i][1][1]) // 2 - T[i][1][0], y + 5 + 14 * i, T[i][0], DIM, z)
-    show_screen(); press(OK + BACK)
-def main(score=[0, 0, 0], T=[2]):  # score and theme (T) are kept for the next time main() runs (from the home screen)
+def controls(): pan[0] = None; clear_panel(34); keycaps()  # the panel cleared, then the shared controls screen
+SCORE, CT = [0, 0, 0], [2]; SAVE = ("SCORE", "CT")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
+def main(score=SCORE, T=CT):  # score and theme (T) are kept for the next time main() runs (from the home screen)
+    use(globals())  # (opened again from the home screen: the shared code works for this game again)
     pan[:] = [None] * 8; set_theme(T[0]); sel, two, lvl = 0, 0, 1  # against the CPU: won, lost, drawn (pan: main() may run again)
     while True:
         show_board(start()[0]); hud(score[0], score[1], "WON", "LOST")
         sel = menu(("PLAY", "LOAD GAME", "THEME: " + TN, "CONTROLS", "QUIT"), max(0, sel))
         if sel in (-1, 4): T[0] = th; break
-        if sel == 2: set_theme((th + 1) % len(THEMES))
+        if sel == 2: set_theme((th + 1) % len(THEMES)); T[0] = th
         elif sel == 3: controls()
         else:  # k: the mode (0-2: CPU level, 3: 2 players, -1: none); ml: a loaded game's moves
             k, ml = (load(lambda: hud(score[0], score[1], "WON", "LOST")) or (-1, [])) if sel else (menu(("CPU: EASY", "CPU: NORMAL", "CPU: HARD", "2 PLAYERS"), 3 if two else lvl), [])
@@ -238,20 +210,6 @@ def main(score=[0, 0, 0], T=[2]):  # score and theme (T) are kept for the next t
             while again:
                 r, again = play(two, lvl, ml); ml = []
                 if r is not None and not two: score[(1, 2, 0)[r + 1]] += 1
-KILL, LOG, AGAIN, OFF = 74, [], [0, 0], [0]  # killswitch: the x key blacks out the screen until it's pressed again; LOG: (function, slot, arguments) of the calls that drew the screen; AGAIN: redrawing, in a logged call; OFF: reads left till it's let go
-def keep(f, new=0, slot=lambda a: 0, re=0):  # log f's calls, to draw the screen again after the killswitch (with re instead, if given); new: f paints the whole screen, so the log starts over
-    r = re or f
-    def g(*a):  # a call in the same slot as an earlier one paints over it: only the later one is kept; calls made inside it aren't logged
-        if max(AGAIN): return f(*a)
-        s = slot(a); LOG[:] = [] if new else [e for e in LOG if e[0] != r or e[1] != s]; LOG.append((r, s, a)); AGAIN[1] = 1; v = f(*a); AGAIN[1] = 0; return v
-    return g
-def getkey(gk=getkey):  # read the keys; the killswitch is handled here, so the game never sees it
-    k, on, n = gk(), 0, 0; k, on, OFF[0] = (KILL, 2, 0) if k == 12 and hub and hub.go and hub.go(__name__) else (k, on, OFF[0])  # HOME (12): the home screen, if it opened this game; back here, draw it all again
-    if OFF[0]: OFF[0] = 4 if k == KILL else OFF[0] - 1  # still held from bringing the screen back: ignored until 4 reads without it (keys bounce)
-    if k != KILL or OFF[0]: return 0 if k == KILL else k
-    rect(0, 0, W, H, (0, 0, 0)); show_screen()
-    while on < 2: n = n + 1 if (gk() == KILL) == (on == 1) else 0; on, n = (on + 1, 0) if n > 3 else (on, n); sleep(0.02 * PACE)  # let go, then press it again (4 reads in a row: keys bounce)
-    OFF[0] = 4; AGAIN[0] = 1; [f(*a) for f, s, a in LOG]; AGAIN[0] = 0; show_screen(); return 0  # draw the screen again at once
 def anew():  # before the panel is drawn again after the killswitch: the board as it shows now, and nothing in the panel kept
     v = drawn[:]; scene(); pan[:] = [None] * 8
     for i in range(64): drawn[i] = v[i]; v[i] and cell(i, v[i])

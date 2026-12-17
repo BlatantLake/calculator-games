@@ -3,7 +3,7 @@
 ACC = "\xe1\xe9\xed\xf3\xfa\xfc\xf1\xbf\xa1\xc1\xc9\xcd\xd3\xda\xdc\xd1"  # a e i o u acute, u with dots, n with a tilde, upside-down ? !, then capitals
 KEYS = ("a'", "e'", "i'", "o'", "u'", "u:", "n~", "??", "!!", "A'", "E'", "I'", "O'", "U'", "U:", "N~")
 CAT = (("Accents", list(ACC)),
-       ("Functions", "sqrt( cbrt( ^ pi sin( cos( tan( asin( acos( atan( log( ln( exp( abs( ! nPr nCr gcd( lcm( Ans".split()),
+       ("Functions", "sqrt( cbrt( nroot( ^ logb( pi sin( cos( tan( asin( acos( atan( log( ln( exp( abs( ! nPr nCr gcd( lcm( Ans".split()),
        ("Symbols", "\xd7 \xf7 \xb1 \xb0 + - * / = < > ( ) [ ] % , : ; # & @ $ ~ |".split()))
 S = [None, ""]  # the catalog section open (None: closed, 0: its menu), and the item picked for the next message
 def keys(m):  # n~ -> n with a tilde, a' -> a with an accent, ??que -> upside-down ? que; not in English like you're or o'clock
@@ -17,7 +17,7 @@ def keys(m):  # n~ -> n with a tilde, a' -> a with an accent, ??que -> upside-do
     return m
 def show(n):  # the menu, or the items of section n
     if not n: return "CATALOG: 1 Accents, 2 Functions, 3 Symbols. Type a number (0 to leave)."
-    return CAT[n - 1][0] + ": " + " ".join(["%d:%s" % (i + 1, x) for i, x in enumerate(CAT[n - 1][1])]) + ". Type a number (0 back)."
+    return CAT[n - 1][0] + ": " + " ".join(["%d:%s" % (i + 1, CAT[n - 1][1][i]) for i in range(len(CAT[n - 1][1]))]) + ". Type a number (0 back)."
 TO = ((" in spanish", "es"), (" into spanish", "es"), (" to spanish", "es"), (" in english", "en"), (" into english", "en"), (" to english", "en"))
 PRE = ("translate", "how do you say", "how do i say", "how would you say", "what is the spanish word for", "what is the english word for", "what is the spanish for",
        "what is the english for", "whats the spanish for", "whats the english for", "the spanish for", "the english for", "spanish word for", "english word for",
