@@ -21,4 +21,4 @@ pcplot.start("Snake",  # PC key -> calculator key code used by the game
               "Escape": 64, "BackSpace": 64})             # pause / quit
 pcplot.run(os.path.join(_here, "snake.py"), "snake",  # the PC's own key names and help on the controls screen
            KEYS=(("W A S D", "steer"), ("ARROWS", "steer"), ("ESC", "pause / quit")),
-           TIPS=("Eat the apples to grow. Don't", "hit the walls or yourself."))
+           TIPS=("Eat apples to grow. Gold ones:", "+3, but they don't stay long!"))

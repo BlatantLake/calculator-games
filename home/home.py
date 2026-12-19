@@ -5,42 +5,62 @@ try: import homekey as hub  # homekey.py: the games call hub.go when HOME is pre
 except ImportError: hub = None
 from gamekit import *  # gamekit.py: sleep, the font measures (FM, AW, TL, taken here once and shared with the games), tw and rect
 PACE = 0.13  # key-loop waits, as in the games
-class Back(BaseException): pass  # picking a game paused further back: leaves the games paused since then
-STACK, AT = [], []  # STACK: games paused with HOME, the latest last; AT: where AC stopped Home ([game], or [None]: the home screen)
+class Away(BaseException): pass  # HOME in a game: leaves it (it keeps its round, see SNAP in gameui.py)
+AT = []  # where AC stopped Home ([game], or [None]: the home screen)
 MODS = {}  # the games opened since Home started: module name -> module
 def key():  # read the keys, noting a SHIFT press: AC soon after it is SHIFT+AC (OFF), so Home goes dark as it stops
     k = getkey()
     if hub: hub.SH = 250 if k == 31 else 0 if k else max(0, getattr(hub, "SH", 0) - 1)
     return k
-def num(v): v = str(max(0, min(999999999, int(v)))); return "0" if v == "0" else str(len(v)) + v  # a number in a save code: its length, then its digits
+def v5(v):  # a number in a save code: base 5 digits, where 0-4 mean more digits follow and the last one is 5-9 (0-4 take 1 digit, 5-29 two, 30-154 three...)
+    v, n, b = max(0, int(v)), 1, 5
+    while v >= b: v -= b; n += 1; b *= 5
+    s = str(v % 5 + 5)
+    for i in range(n - 1): v //= 5; s = str(v % 5) + s
+    return s
 def flat(v): return [x for e in v for x in flat(e)] if type(v) in (list, tuple) else [v]
-def code():  # every game's scores and settings (the names in its SAVE) as one code of digits: version 1, per game a count and numbers, then a check
+def vals(m):  # game m's numbers to keep: the names in its SAVE, in order; an item like ("K", 0, 2) keeps only K[0] and K[2]
+    V = []
+    for n in m.SAVE: V += [getattr(m, n[0])[i] for i in n[1:]] if type(n) is tuple else flat(getattr(m, n))
+    return V
+DEF = {}  # each game's numbers as it starts (before the save file's): only numbers changed from these go in the code
+def code():  # every game's scores and settings as one code of digits: version 2, per game a count and numbers (up to its last changed one), then a check
     G = []
     for e in APPS:
-        m = MODS.get(e[1]); V = flat([getattr(m, n) for n in m.SAVE]) if m and hasattr(m, "SAVE") else PEND.get(e[1], [])  # (a game not opened yet: what the save file said)
-        G.append(num(len(V)) + "".join([num(v) for v in V]))
-    while G and G[-1] == "0": G.pop()
-    s = "1" + "".join(G); return s + "%02d" % (sum([(i % 7 + 1) * int(s[i]) for i in range(len(s))]) % 100)
+        m = MODS.get(e[1]); V = vals(m) if m and hasattr(m, "SAVE") else PEND.get(e[1], [])  # (a game not opened yet: what the save file said)
+        d = DEF.get(e[1]) if m else None
+        while d is not None and V and V[-1] == (d[len(V) - 1] if len(V) <= len(d) else 0): V = V[:-1]  # the same as it starts: left out
+        G.append(v5(len(V)) + "".join([v5(v) for v in V]))
+    while G and G[-1] == "5": G.pop()
+    s = "2" + "".join(G); return s + "%02d" % (sum([(i % 7 + 1) * int(s[i]) for i in range(len(s))]) % 100)
+OLD = {"pack": (0, 2), "bricks": (1, 4), "lander": (1, 3), "slide": (0, 2, 3), "snake": (0, 1, 2, 3, 5), "fall": (0, 2, 3, 4, 5, 6), "hop": (0, 2)}  # version 1 codes: the numbers still kept
 def decode(s):  # a save code (spaces and anything else not a digit are left out) -> {module name: numbers}, or None if it's wrong
     s = "".join([c for c in str(s) if c in "0123456789"]); D, p = {}, [1]
-    if len(s) < 3 or s[0] != "1" or int(s[-2:]) != sum([(i % 7 + 1) * int(s[i]) for i in range(len(s) - 2)]) % 100: return None
-    s = s[:-2]
-    def rn(): d = int(s[p[0]]); v = int(s[p[0] + 1:p[0] + 1 + d] or "0"); p[0] += 1 + d; return v
+    if len(s) < 3 or s[0] not in "12" or int(s[-2:]) != sum([(i % 7 + 1) * int(s[i]) for i in range(len(s) - 2)]) % 100: return None
+    s, one = s[:-2], s[0] == "1"
+    def rn():
+        if one: d = int(s[p[0]]); v = int(s[p[0] + 1:p[0] + 1 + d] or "0"); p[0] += 1 + d; return v  # version 1: a length, then digits
+        v, o, b = 0, 0, 1
+        while True:
+            d = int(s[p[0]]); p[0] += 1; v = v * 5 + d % 5
+            if d > 4: return v + o
+            b *= 5; o += b
     try:
         for e in APPS:
             if p[0] >= len(s): break
-            D[e[1]] = [rn() for i in range(rn())]
+            D[e[1]] = V = [rn() for i in range(rn())]
+            if one and e[1] in OLD: D[e[1]] = [V[i] for i in OLD[e[1]] if i < len(V)]  # (numbers version 2 doesn't keep: left out)
     except Exception: return None
     return D if p[0] == len(s) else None
-def fill(m, V):  # put the saved numbers V back into game m's SAVE names (lists are filled in place)
+def fill(m, V):  # put the saved numbers V back into game m's SAVE names (lists are filled in place); any left: as the game starts
     i = [0]
-    def put(L):
-        for j in range(len(L)):
+    def put(L, J=None):
+        for j in range(len(L)) if J is None else J:
             if i[0] < len(V) and type(L[j]) is list: put(L[j])
             elif i[0] < len(V): L[j] = V[i[0]]; i[0] += 1
     for n in m.SAVE:
-        v = getattr(m, n)
-        if type(v) is list: put(v)
+        v = getattr(m, n[0] if type(n) is tuple else n)
+        if type(v) is list: put(v, n[1:] if type(n) is tuple else None)
         elif i[0] < len(V): setattr(m, n, V[i[0]]); i[0] += 1
     if "th" in m.SAVE and hasattr(m, "set_theme"): m.set_theme(m.th % len(m.THEMES))
 PEND = None  # the save file's numbers for each game not opened yet (read when Home first starts)
@@ -50,34 +70,33 @@ def loadsave():  # homesave.py, typed in by the user: S="the code"; 1 if it's th
     except Exception: PEND = {}; return 0  # (no file: a fresh start)
     PEND = decode(S); bad = PEND is None; PEND = PEND or {}; return bad
 def keepcode():  # the save code screen (the SETTINGS key on the home screen): how to keep everything when you leave the Python app
-    c = code(); g = [c[i:i + 5] for i in range(0, len(c), 5)]; L = [" ".join(g[i:i + 6]) for i in range(0, len(g), 6)]
+    c = code(); g = [c[i:i + 5] for i in range(0, len(c), 5)]
+    for z, n, h in (("medium", 6, 18), ("small", 8, 13)):  # big digits if the code fits
+        L = [" ".join(g[i:i + n]) for i in range(0, len(g), n)]
+        if len(L) * h <= 100: break
     clear_screen(); f = FM["small"]; ctext(W // 2, 4, "SAVE CODE", INK, "medium")
     T = ("Leaving the Python app (or opening the Editor) clears", "the scores. To keep them, in the Editor make a file", "homesave.py with this one line (spaces are fine):")
     for i in range(3): ctext(W // 2, 24 + 12 * i, T[i], INK, "small")
-    y = 66; rbox(8, y - 6, W - 16, 18 * len(L) + 8, (230, 230, 236)); x = (W - tw('S="' + L[0] + '"', "medium")) // 2
-    for i in range(len(L)): draw_string(x, y + 18 * i, ('S="' if i == 0 else '   ') + L[i] + ('"' if i == len(L) - 1 else ""), (30, 60, 160), "medium")
+    y = 66; rbox(8, y - 6, W - 16, h * len(L) + 8, (230, 230, 236)); x = (W - tw('S="' + L[0] + '"', z)) // 2
+    for i in range(len(L)): draw_string(x, y + h * i, ('S="' if i == 0 else '   ') + L[i] + ('"' if i == len(L) - 1 else ""), (30, 60, 160), z)
     ctext(W // 2, 172 - f[1], "Run home.py: it loads them. New bests: a new code.", INK, "small"); show_screen(); press(tuple(range(12, 96)))
 def launch(e, paused=None):  # open game e (its first import only defines it: hub.go tells it not to run itself); 1: it's the paused game, so go back to it
     if e[1] == paused: return 1
-    if e[1] in STACK: raise Back(e[1])
+    n = 0
+    while n < 4: n = 0 if getkey() else n + 1  # wait till the key is let go, so a round carried on doesn't see it
     try:  # (imported once: after that it's at hand at once, with its scores and settings)
         if e[1] not in MODS:
             m = MODS[e[1]] = __import__(e[1])
+            if hasattr(m, "SAVE"): DEF[e[1]] = vals(m)
             if e[1] in PEND and hasattr(m, "SAVE"): fill(m, PEND.pop(e[1]))  # its scores and settings from the save file
         MODS[e[1]].main()
     except MemoryError: note("Out of memory: leave Home and run it again"); sleep(3)  # games opened stay in memory
-    except KeyboardInterrupt: AT[:] = AT or [e[1]]; raise  # AC: back to the Shell; resume() opens this game again
+    except KeyboardInterrupt:  # AC: keep the round (as HOME does), then back to the Shell; resume() opens this game again
+        m = MODS.get(e[1]); S = getattr(m, "SNAP", 0)
+        if S and S[0]: m.KEPT[0], S[0], m.AGAIN[:] = S[0](), 0, [0, 0]
+        AT[:] = AT or [e[1]]; raise
     if hub and hub.AC: hub.AC = 0; AT[:] = AT or [e[1]]; raise KeyboardInterrupt  # (Calc Chat catches AC itself, and says so here)
-def suspend(m):  # HOME pressed in game m: the home screen until m is picked again (or DEL); 1: carry on with m
-    STACK.append(m)
-    try: main(m)
-    except KeyboardInterrupt: AT[:] = AT or [None]; raise  # AC on the home screen: resume() comes back to it
-    except Back as b:
-        if b.args[0] != m: raise
-    finally: STACK.pop()
-    n = 0
-    while n < 4: n = 0 if getkey() else n + 1  # wait till the key is let go, so the game doesn't see it
-    return 1
+def suspend(m): raise Away(m)  # HOME pressed in game m (it has kept its round): out of it, to the home screen
 def resume():  # Home, as AC left it: run home.py once, then after AC (or OFF) type R() in the Shell
     w = AT[:]; AT[:] = []
     first = PEND is None  # (the first start, not R() after AC)
@@ -85,7 +104,13 @@ def resume():  # Home, as AC left it: run home.py once, then after AC (or OFF) t
     if hub: hub.go, hub.AC = suspend, 0  # HOME in a game calls suspend while Home runs
     try:
         if first: welcome()
-        main(None, w[0] if w else None)
+        p, g = None, w[0] if w else None  # p: the game just left with HOME (DEL goes back to it); g: a game to open at once
+        while True:
+            try:
+                main(p, g)
+                if not p: break
+                p, g = None, p
+            except Away as a: p, g = a.args[0], None
     except KeyboardInterrupt:  # (every game keeps its scores and settings)
         if hub and getattr(hub, "SH", 0): rect(0, 0, W, H, (0, 0, 0)); show_screen()  # SHIFT+AC (OFF): dark at once, like off (Python can't turn the calculator off itself)
         print("Home stopped. To go back: type R() and press EXE"); print('Save code (homesave.py): S="' + code() + '"')
@@ -162,6 +187,13 @@ def ic_guard(x, y):  # Tower Guard: a stone tower with a red flag shooting at tw
     rect(x + 8, y + 11, 5, 6, INK); rect(x + 10, y, 1, 5, INK); rect(x + 11, y, 5, 3, hx("e63c3c"))  # door, flag
     for a, b in ((19, 12), (22, 15), (25, 18)): rect(x + a, y + b, 2, 2, hx("f0b428"))  # the shot
     rect(x + 26, y + 21, 5, 5, hx("e63c3c")); rect(x + 32, y + 22, 4, 4, hx("ff9a1e"))  # enemies
+def ic_nine(x, y):  # Nine Grid: a 3x3 grid of cells, one picked in orange, with a few pixel digits
+    rect(x + 4, y, 28, 28, hx("46508c")); K, D = hx("e6eaf8"), hx("283050")
+    for i in range(9): rect(x + 5 + i % 3 * 9, y + 1 + i // 3 * 9, 8, 8, hx("ffaa3c") if i == 4 else hx("a8d8ff") if i == 6 else K)  # the cells
+    rect(x + 9, y + 2, 1, 6, D); rect(x + 8, y + 3, 1, 1, D); rect(x + 8, y + 7, 3, 1, D)  # 1
+    rect(x + 25, y + 11, 4, 1, D); rect(x + 28, y + 12, 1, 2, D); rect(x + 27, y + 14, 1, 2, D); rect(x + 26, y + 16, 1, 1, D)  # 7
+    rect(x + 16, y + 11, 4, 1, D); rect(x + 16, y + 11, 1, 3, D); rect(x + 16, y + 13, 4, 1, D); rect(x + 19, y + 13, 1, 3, D); rect(x + 16, y + 16, 4, 1, D)  # 5
+    rect(x + 7, y + 20, 4, 1, D); rect(x + 7, y + 20, 1, 6, D); rect(x + 10, y + 20, 1, 6, D); rect(x + 7, y + 25, 4, 1, D)  # 0
 # ---- the apps: name, calculator module, PC folder and file, icon; app n opens with the key n (the 10th with 0) ----
 APPS = (("Block Pack", "pack", "block-pack", "pack_pc.py", ic_pack), ("Boom Valley", "boom", "boom-valley", "boom_pc.py", ic_boom),
         ("Brick Smash", "bricks", "brick-smash", "bricks_pc.py", ic_bricks), ("Calc Chat", "chat", "calc-chat", "chat_pc.py", ic_chat),
@@ -169,7 +201,7 @@ APPS = (("Block Pack", "pack", "block-pack", "pack_pc.py", ic_pack), ("Boom Vall
         ("Moon Drop", "lander", "moon-drop", "lander_pc.py", ic_lander), ("Number Slide", "slide", "number-slide", "slide_pc.py", ic_slide),
         ("Paddle Ball", "paddle", "paddle-ball", "paddle_pc.py", ic_paddle), ("Snake", "snake", "snake", "snake_pc.py", ic_snake),
         ("Block Fall", "fall", "block-fall", "fall_pc.py", ic_fall), ("Road Hop", "hop", "road-hop", "hop_pc.py", ic_hop),
-        ("Tower Guard", "guard", "tower-guard", "guard_pc.py", ic_guard))  # (new games go on the end, so the others keep their numbers)
+        ("Tower Guard", "guard", "tower-guard", "guard_pc.py", ic_guard), ("Nine Grid", "nine", "nine-grid", "nine_pc.py", ic_nine))  # (new games go on the end, so the others keep their numbers)
 SEL = [0]  # the app picked last
 VIEW = [0]  # the top row of apps on the screen (3 rows fit; with more apps, the grid scrolls)
 def cell(i): return i % COLS * CW, (i // COLS - VIEW[0]) * RH  # top left of app i's cell
@@ -223,7 +255,7 @@ def press(ok, k=0, n=0):  # wait for a new press of one of the ok keys, handling
         if k == KILL and ok != (KILL,):  # (not while waiting for x to come back)
             rect(0, 0, W, H, INK); show_screen(); press((KILL,)); return 0  # black until x is pressed again; 0: draw it all again
     return k
-def main(paused=None, go=None):  # paused: (calculator) the game paused with HOME; picking it again, or DEL, goes back to it. go: open that game at once
+def main(paused=None, go=None):  # paused: (calculator) the game left with HOME; picking it again, or DEL, goes back to it. go: open that game at once
     names = [a[1] for a in APPS]; sel = names.index(go or paused) if (go or paused) in names else SEL[0]; home(sel) if go not in names else 0
     while True:
         k = OK[0] if go in names else press(tuple(MOVE) + OK + BACK + NUM[:len(APPS)] + (KILL, SAVEK)); go = None

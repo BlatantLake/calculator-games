@@ -2,6 +2,7 @@
 # Run:  python3 mines_pc.py
 # ARROWS or WASD: move the cursor
 # SPACE or ENTER: open a cell, choose in menus
+# Z: hint (the cursor jumps to a safe cell; 3 a game)
 # F, Q, E or TAB: flag a cell
 # ESC or BACKSPACE: pause menu (themes, quit game), in the main menu: quit
 # X: killswitch: the screen goes black at once, until you press X again
@@ -19,9 +20,10 @@ pcplot.start("Mine Finder",  # PC key -> calculator key code used by the game
               "A": 23, "D": 25, "W": 14, "S": 34,
               "q": 13, "e": 15, "Q": 13, "E": 15, "Tab": 15, "f": 13, "F": 13,
               "space": 95, "Return": 95, "KP_Enter": 95,
+              "z": 91, "Z": 91, "0": 91,                      # hint
               "Escape": 64, "BackSpace": 64}, release=30)
 pcplot.run(os.path.join(_here, "mines.py"), "mines",  # the PC's own key names and help on the controls screen
-           KEYS=(("ARROWS", "move cursor"), ("W A S D", "move cursor"), ("SPACE", "open cell"),
-                ("F Q E", "flag mine"), ("ESC", "pause / quit")),
+           KEYS=(("ARROWS WASD", "move cursor"), ("SPACE", "open cell"), ("F Q E", "flag mine"),
+                ("Z", "hint (3 a game)"), ("ESC", "pause / quit")),
            TIPS=("A number counts the mines", "in the 8 cells around it."),
            REP=(6, 1))

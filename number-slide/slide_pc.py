@@ -1,6 +1,7 @@
 # NUMBER SLIDE - sliding number puzzle (PC version, needs only Python + tkinter)
 # Run:  python3 slide_pc.py
 # ARROWS or WASD: slide the tiles
+# Z or U: undo the last slide (3 a game)
 # SPACE or ENTER: choose in menus
 # ESC or BACKSPACE: pause menu (themes, quit game), in the main menu: quit
 # X: killswitch: the screen goes black at once, until you press X again
@@ -17,8 +18,9 @@ pcplot.start("Number Slide",  # PC key -> calculator key code used by the game
               "a": 23, "d": 25, "w": 14, "s": 34,
               "A": 23, "D": 25, "W": 14, "S": 34,
               "space": 95, "Return": 95, "KP_Enter": 95,
+              "z": 91, "Z": 91, "u": 91, "U": 91, "0": 91,    # undo
               "Escape": 64, "BackSpace": 64})
 pcplot.run(os.path.join(_here, "slide.py"), "slide",  # the PC's own key names and help on the controls screen
-           KEYS=(("ARROWS", "slide tiles"), ("W A S D", "slide tiles"), ("SPACE", "choose"),
+           KEYS=(("ARROWS WASD", "slide tiles"), ("Z U", "undo (3 a game)"), ("SPACE", "choose"),
                 ("ESC", "pause / quit")),
            TIPS=("Equal tiles join: 2+2 is 4", "Each join adds its value", "to your score. Make 2048!"))

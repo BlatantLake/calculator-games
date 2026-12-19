@@ -6,8 +6,8 @@ except ImportError: hub = None
 from math import sin, cos
 from gamekit import *  # gamekit.py: sleep, the font measures (FM, AW, TL), tw and rect, loaded once for every game and the home screen
 FM = dict(FM)  # this game's own copy, as it adds its keycap sizes
-KEYS = (("^ v < >", "move"), ("OK", "build / upgrade"), ("1 - 6", "build that tower"), ("EXE", "send wave / speed"), ("DEL", "pause / quit"))
-TIPS = ("Stop the enemies reaching", "the end of the road.")
+KEYS = (("^ v < >", "move"), ("OK", "build/upgrade"), ("1 - 6", "build tower"), ("EXE", "wave / speed"), ("DEL", "pause / quit"))
+TIPS = ("Stop enemies reaching", "the end of the road.")
 PACE, REP = 0.13, (24, 5)  # waits inside key loops were tuned when sleep() ran 0.13x real time: keep that feel; REP: a held key's waits before it repeats
 HELD, FR = 0.0085, 0  # a key read takes ~8.75 ms with no key down but ~0 with one: pad held reads (rd); FR: a wait each frame (the PC's frames are quicker)
 # ===================== game (same as PC) =====================
@@ -139,7 +139,7 @@ def bar():  # the top bar: wave, gold, lives, then what EXE does (or a message);
     for k, s, c in ((0, "WAVE %d" % wave + "/%d" % NW * (wave <= NW), TEXT), (1, "$%d" % gold, GC), (2, "LIVES %d" % lives, BAD if lives < 6 else TEXT), (3, s, ACCENT)):
         if not SHOWN[k] or SHOWN[k][0] != s:
             if SHOWN[k]: rect(SHOWN[k][1] - 1, 0, SHOWN[k][2] + 2, TOP, PANEL)
-            w = tw(s, "small"); x = (4, 92, 148, W - 4 - w)[k]; draw_string(x, y, s, c, "small"); SHOWN[k] = (s, x, w)
+            w = min(tw(s, "small"), W - 10 - 148 - tw("LIVES 88", "small")); x = (4, 92, 148, W - 4 - w)[k]; squeeze(x, y, s, c, w if k == 3 else W); SHOWN[k] = (s, x, w)
 def say(s, n=40): msg[0], msg[1] = s, n; bar()  # a message in the top bar for n frames
 def scene():  # the whole game screen
     SHOWN[:] = [0] * 4; rect(0, 0, W, TOP, PANEL); band(0, NR); DOT[:] = [[], []]; GONE[:] = []
@@ -174,7 +174,7 @@ def paint():  # what changed: the effects, enemies that went or moved (just the 
     if MAP[cur] == 1 and (E or g): cursor()
     if msg[1]: msg[1] -= 1
     bar()
-def txt(x, y, s, c): draw_string(x, y - FM["small"][1], s, c, "small")  # small text with its ink from y down
+def txt(x, y, s, c, w=0): squeeze(x, y - FM["small"][1], s, c, w or W - 4 - x)  # small text with its ink from y down, kept inside w pixels
 def rows(i, n):  # the n rows a panel takes: at the bottom, or the top if the cursor (cell i) is low
     PAN[0] = 0 if i // NC >= 7 else NR - n; PAN[1] = PAN[0] + n; y = TOP + PAN[0] * CS; rect(0, y, W, n * CS, PANEL); rect(0, y if PAN[0] else y + n * CS - 1, W, 1, DIM); return y
 def reach(i, r):  # the range ring round cell i (the last one goes), and the enemies again (not under the panel)
@@ -185,7 +185,7 @@ def bpanel(i, s):  # the build panel: the six towers (s picked), then what the p
     for k in range(6):
         x, U, c = k * 64, TOWERS[k], SEL if k == s else TEXT
         if k == s: rbox(x + 2, y + 2, 60, 30, ACCENT)
-        sprite(x + 6, y + 5, k); txt(x + 22, y + 7, "%d $%d" % (k + 1, U[1]), c if gold >= U[1] else BAD); ctext(x + 32, y + 20 - FM["small"][1], U[0], c, "small")
+        sprite(x + 6, y + 5, k); txt(x + 22, y + 7, "%d $%d" % (k + 1, U[1]), c if gold >= U[1] else BAD, 41); ctext(x + 32, y + 20 - FM["small"][1], U[0], c, "small")
     U = TOWERS[s]; r = stats(s, 0, 0).get("r"); txt(6, y + 36, U[0] + ": " + U[4] + ("   RANGE %d" % r if r else ""), TEXT)
 def upanel(t, s):  # tower t's panel: its two upgrade paths, aim, sell (row s picked)
     y = rows(t[1] * NC + t[0], 5); k = t[2]; sprite(4, y + 3, k, t[3], t[4]); txt(20, y + 5, "%s  %d-%d   KILLS %d" % (TOWERS[k][0], t[3], t[4], t[11]), TEXT)
@@ -223,11 +223,10 @@ def towerp(i):  # tower i's panel: ^ v pick, OK does it
         else: gold -= c; t[7] += c; t[3 + s] += 1; boost(TWS); bar()
     close()
 def send():  # the next wave
-    global wave, run, T
-    wave += 1; Q[:] = waves(wave, NW); T, run = 0, 1
-def play(m):  # one game on map m; returns 1 if won, 0 if lost, -1 if left from the pause menu
+    global wave, run, T; wave += 1; Q[:] = waves(wave, NW); T, run = 0, 1
+def play(m, R=0):  # one game on map m (R: carry on one left with HOME: the towers and enemies are still here); returns 1 if won, 0 if lost, -1 if left from the pause menu
     global cm, cur, spd
-    cm, won = m, 0; setup(m); again = keep(scene, 1); again(); show_screen(); last, rep = getkey(), 0
+    cm, won = m, R[1] if R else 0; R or setup(m); live(lambda: (m, won)); again = keep(scene, 1); again(); show_screen(); last, rep = getkey(), 0
     while True:
         k = rd(); new = k != last; last = k; rep = 0 if new else rep + 1
         if k in MOVE and (new or rep > 8 and rep % 2):
@@ -281,12 +280,13 @@ def pick():  # choose a map: < > change it, OK plays it; returns its number, or 
         if k in BACK: return -1
         if k in OK and open_(m): MS[0] = m; return m
         if k in (23, 25): m = (m + (1 if k == 25 else -1)) % len(MAPS)
-def game(m):  # games on map m until the main menu is picked
-    while play(m) == 0:
-        hud(wave, BW[m], "WAVE", "BEST"); status("DEFEAT", BAD, 0); status("The enemies got through", TEXT, 1)
+def game(m, R=0):  # games on map m until the main menu is picked
+    while play(m, R) == 0:
+        R = live(); hud(wave, BW[m], "WAVE", "BEST"); status("DEFEAT", BAD, 0); status("The enemies got through", TEXT, 1)
         if menu(("TRY AGAIN", "MAIN MENU"), 0) != 0: return
 def main():
-    use(globals()); sel = 0  # (opened again from the home screen: the shared code works for this game again)
+    use(globals()); sel, R = 0, kept()  # (opened again from the home screen: the shared code works for this game again)
+    if R: hud(0, 0, "WON", "PERFECT"), game(R[0], R), live()  # left with HOME: straight back into it
     while True:
         hud("%d/%d" % (len([d for d in DONE if d]), len(MAPS)), len([d for d in DONE if d > 1]), "WON", "PERFECT")
         sel = menu(("PLAY", "THEME: " + TN, "CONTROLS", "QUIT"), max(0, sel))
@@ -294,7 +294,7 @@ def main():
         if sel == 1: set_theme((th + 1) % len(THEMES))
         elif sel == 2: controls()
         else:
-            m = pick(); m < 0 or game(m)
+            m = pick(); m < 0 or game(m); live()
 hud, stat, status, item, controls, ps = keep(hud, 1), keep(stat, 0, lambda a: a[0]), keep(status, 0, lambda a: a[2]), keep(item, 0, lambda a: a[0]), keep(controls), keep(pscreen, 1)  # the draws the killswitch logs
 bp, up = keep(bpanel, 0, lambda a: 0), keep(upanel, 0, lambda a: 0)
 if not (hub and hub.go): main()  # (opened from the home screen, it calls main() itself)

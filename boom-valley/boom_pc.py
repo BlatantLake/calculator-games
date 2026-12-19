@@ -3,7 +3,7 @@
 # 1 player against the CPU, or 2 players taking turns at the same keyboard
 # A/D: aim   W/S: power   (hold SHIFT for steps of 5)
 # Q/E: drive left/right (20 fuel per turn)
-# 1: heavy shell on/off   SPACE: fire
+# 1: weapon (shell, heavy, triple)   SPACE: fire
 # ESC or BACKSPACE: pause menu (themes, quit game), in the main menu: quit
 # Menus: W/S or arrows to move, SPACE or ENTER to pick
 # X: killswitch: the screen goes black at once, until you press X again
@@ -19,11 +19,11 @@ pcplot.start("Boom Valley",  # PC key -> calculator key code used by the game
               "x": 74, "X": 74,                                # killswitch: black screen until X is pressed again
               "A": 71, "D": 73, "W": 62, "S": 82,              # SHIFT: x5
               "q": 13, "e": 15, "Q": 13, "E": 15,              # drive
-              "1": 81, "exclam": 81, "KP_1": 81,               # heavy shell
+              "1": 81, "exclam": 81, "KP_1": 81,               # weapon
               "space": 95, "Return": 95, "KP_Enter": 95,       # fire / pick
               "Escape": 64, "BackSpace": 64,                   # pause / quit
               "Left": 23, "Right": 25, "Up": 14, "Down": 34})
 pcplot.run(os.path.join(_here, "boom.py"), "boom",  # the PC's own key names and help on the controls screen
            KEYS=(("W A S D", "aim, power"), ("SHIFT", "steps of 5"), ("Q E", "drive"),
-                ("1", "heavy shell"), ("SPACE", "fire"), ("ESC", "pause / quit")),
-           TIPS=("The wind pushes shells!",))
+                ("1", "weapon"), ("SPACE", "fire"), ("ESC", "pause / quit")),
+           TIPS=("Wind pushes shells. TRIPLE: 3 shots.",))

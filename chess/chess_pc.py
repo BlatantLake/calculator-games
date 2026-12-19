@@ -3,6 +3,7 @@
 # ARROWS or WASD: move the cursor
 # Q / E or TAB: jump to the previous / next piece that can move
 # SPACE or ENTER: pick a piece, then move it there; choose in menus
+# Z: hint (the CPU picks your best move; SPACE makes it)
 # ESC or BACKSPACE: drop the picked piece, pause menu (undo, themes, quit game), in the main menu: quit
 # X: killswitch: the screen goes black at once, until you press X again
 #
@@ -19,10 +20,10 @@ pcplot.start("Chess",  # PC key -> calculator key code used by the game
               "A": 23, "D": 25, "W": 14, "S": 34,
               "q": 13, "e": 15, "Q": 13, "E": 15, "Tab": 15,
               "space": 95, "Return": 95, "KP_Enter": 95,
+              "z": 91, "Z": 91, "0": 91,                      # hint
               "Escape": 64, "BackSpace": 64}, release=30)
 pcplot.run(os.path.join(_here, "chess.py"), "chess",  # the PC's own key names and help on the controls screen
-           KEYS=(("ARROWS", "move cursor"), ("W A S D", "move cursor"), ("Q E TAB", "next piece"),
+           KEYS=(("ARROWS WASD", "move cursor"), ("Q E TAB", "next piece"), ("Z", "hint"),
                 ("SPACE", "pick / move"), ("ESC", "pause / quit")),
-           TIPS=("Pause menu: undo or save",),
-           REP=(6, 1),
-           SAVES=os.path.join(_here, "chsaves.txt"))
+           TIPS=("Pause menu: undo, theme",),
+           REP=(6, 1))

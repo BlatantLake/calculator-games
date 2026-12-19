@@ -4,7 +4,7 @@ The classic bat and ball game, for the **Casio fx-CG100** graphing calculator, w
 
 ## How to play
 
-Each player has a paddle: yours is on the left, and the CPU's or player 2's is on the right. The ball bounces off the top and bottom walls. Hit it back with your paddle. If it gets past a paddle, the other side scores a point. The first to **7 points** wins.
+Each player has a paddle: yours is on the left, and the CPU's or player 2's is on the right. The ball bounces off the top and bottom walls. Hit it back with your paddle. If it gets past a paddle, the other side scores a point. The first to **7 points** wins (or 3, 5 or 11: see the menus).
 
 While you play, the whole screen is the court. A thin bar along the top shows the left score, the game you are playing and the right score.
 
@@ -12,9 +12,13 @@ After each point the ball waits by the net for a moment, then goes towards the s
 
 Where the ball hits your paddle sets the angle it flies off at: the middle sends it straight back, and the ends send it off at a steep angle. The ball keeps getting faster the longer a rally lasts, and a little faster again with every hit. Each point starts at the slow speed again.
 
+**Spin:** if your paddle is moving as the ball hits it, the ball is pushed the same way, so you can curve your returns past the other paddle.
+
+**Rallies:** once a rally passes 3 hits, the middle of the top bar counts it (`RALLY 5`). Your longest rally is kept and shown when a game ends.
+
 ### Against the CPU
 
-Pick **PLAY**, then a CPU level:
+Pick **PLAY**, then a CPU level, then **START** (or **FIRST TO** to change how many points win: 3, 5, 7 or 11):
 
 | Level | How the CPU plays |
 |---|---|

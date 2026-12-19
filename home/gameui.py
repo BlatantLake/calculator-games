@@ -12,7 +12,10 @@ KILL, _G = 74, {}  # the killswitch key (x); _G: the running game's globals
 def use(g):  # the game g (its globals()) is running: the code here reads its colours and layout, and keeps its own killswitch log
     global _G
     _G = g
-    if "LOG" not in g: g["LOG"], g["AGAIN"], g["OFF"] = [], [0, 0], [0]  # LOG: the draws since the screen was last cleared; AGAIN: drawing them again; OFF: x still held
+    if "LOG" not in g: g["LOG"], g["AGAIN"], g["OFF"], g["SNAP"], g["KEPT"] = [], [0, 0], [0], [0], [0]  # LOG: the draws since the screen was last cleared; AGAIN: drawing them again; OFF: x still held
+    # SNAP: while a round is on, a function giving what's needed to carry it on; KEPT: what it gave when HOME was pressed
+def live(f=0): _G["SNAP"][0] = f  # a round is on (f: its snapshot), or (no f) it's over
+def kept(): K = _G["KEPT"]; r, K[0] = K[0], 0; return r  # the round left with HOME (0: none), handed over once
 def colours(n):  # theme n: its name, then its colours as (r, g, b): COMMON's six, then the game's own (its THEMES[n])
     t = (COMMON[n] + " " + _G["THEMES"][n]).split(); return t[0], [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in t[1:]]
 def frame(t, a, b, la, lb):  # around the game's little window (8, 10 to 180, BOT): BG and the window's round corners; then the title and two stats
@@ -81,7 +84,11 @@ def keep(f, new=0, slot=lambda a: 0, re=0):  # log f's calls, to draw the screen
 def getkey(gk=getkey):  # read the keys; the killswitch is handled here, so the game never sees it
     G = _G; OFF, k, on, n = G["OFF"], gk(), 0, 0
     if hub: hub.SH = 250 if k == 31 else 0 if k else max(0, getattr(hub, "SH", 0) - 1)  # SHIFT pressed lately (about 2 s of reads): AC then means OFF, and the home screen goes dark
-    if k == 12 and hub and hub.go and hub.go(G["__name__"]): use(G); k, on, OFF[0] = KILL, 2, 0  # HOME (12): the home screen, if it opened this game; back here, draw it all again
+    if k == 12 and hub and hub.go:  # HOME (12): keep the round, then the home screen, if it opened this game
+        G["KEPT"][0] = G["SNAP"][0] and G["SNAP"][0]()
+        try: back = hub.go(G["__name__"])  # (the calculator: leaves the game; opened again, main() carries the round on)
+        except BaseException: G["SNAP"][0], G["AGAIN"][:] = 0, [0, 0]; raise
+        if back: G["KEPT"][0] = 0; use(G); k, on, OFF[0] = KILL, 2, 0  # (PC: the window was only hidden: draw it all again)
     if OFF[0]: OFF[0] = 4 if k == KILL else OFF[0] - 1  # still held from bringing the screen back: ignored until 4 reads without it (keys bounce)
     if k != KILL or OFF[0]: return 0 if k == KILL else k
     rect(0, 0, 384, 192, (0, 0, 0)); show_screen()

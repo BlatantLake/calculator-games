@@ -7,7 +7,7 @@ from random import random
 from gamekit import *  # gamekit.py: sleep, the font measures (FM, AW, TL), tw and rect, loaded once for every game and the home screen
 FM = dict(FM)  # this game's own copy, as it adds its keycap sizes
 KEYS = (("^ v < >", "steer"), ("8 2 4 6", "steer"), ("DEL", "pause / quit"))  # keys, what they do
-TIPS = ("Eat the apples to grow. Don't", "hit the walls or yourself.")
+TIPS = ("Eat apples to grow. Gold ones:", "+3, but they don't stay long!")
 PACE = 0.13  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel
 HELD = 0.0085  # a key read takes ~8.75 ms with no key down but ~0 with one: pad held reads (rd) to match
 # ===================== game (same as PC) =====================
@@ -49,9 +49,10 @@ def link(x, y, d, c):  # the edge of the cell at x, y on side d, which joins it 
 def head(x, y, d, c):  # the head, with two eyes looking along d
     seg(x, y, c); f = EB if d[0] + d[1] > 0 else EA
     for a, b in ((f, EA), (f, EB)) if d[0] else ((EA, f), (EB, f)): rect(x + a, y + b, ES, ES, EYE)
-def food(x, y):  # a round apple in the part's square (so a head covers it), with a shine
-    for a, j, w in APPLE: rect(x + GAP + a, y + GAP + j, w, 1, FOOD)
-    rect(x + GAP + len(APPLE) // 4, y + GAP + len(APPLE) // 4, ES, ES, mix(FOOD, WHITE, 0.6))
+def food(x, y, c=None):  # a round apple in the part's square (so a head covers it), with a shine (c: a gold one's colour)
+    for a, j, w in APPLE: rect(x + GAP + a, y + GAP + j, w, 1, c or FOOD)
+    rect(x + GAP + len(APPLE) // 4, y + GAP + len(APPLE) // 4, ES, ES, mix(c or FOOD, WHITE, 0.6))
+def rock(x, y): rect(x + 1, y + 1, C - 2, C - 2, mix(DIM, BG, 0.3)); rect(x + 1, y + 1, C - 2, max(1, C // 6), DIM)  # a rock: a grey block, lit on top
 def dirto(a, b):  # the step from cell a to the next cell b (across an edge when wrapping)
     d = [b[0] - a[0], b[1] - a[1]]
     for i in (0, 1):
@@ -71,10 +72,13 @@ def bar():  # the top bar: score, the game in the middle and best; only what cha
         if not SHOWN[k] or SHOWN[k][0] != s:
             if SHOWN[k]: rect(SHOWN[k][1] - 1, y + f[1] - 1, SHOWN[k][2] + 2, f[2] + 2, PANEL)
             w = tw(s, "small"); x = (6, (W - w) // 2, W - 6 - w)[k]; draw_string(x, y, s, c, "small"); SHOWN[k] = (s, x, w)
-def redraw(S, d, f):  # the whole play screen
+def redraw(S, d, f, occ, gold):  # the whole play screen
     clear_screen(); field(0, STRIP, W, H); rect(0, 0, W, STRIP, PANEL); SHOWN[:] = [0, 0, 0]; bar()
+    for p in occ:
+        if occ[p] == 2: rock(p[0] * C, STRIP + p[1] * C)
     snake(S, d, 0, STRIP)
     if f: food(f[0] * C, STRIP + f[1] * C)
+    if gold: food(gold[0] * C, STRIP + gold[1] * C, ACCENT)
 def hud(a, b, la, lb):  # a little board in a window, title and two numbers in boxes; callers fill menu rows 0-3
     set_size(0); clear_screen(); field(8, 10, 180, BOT); snake(DEMO, (1, 0), 8, 10); food(128, 66); set_size(BS)  # drawn at 8 pixels
     frame("SNAKE", a, b, la, lb)  # (gameui.py: BG round the window, its corners, the title and the two stats)
@@ -92,12 +96,18 @@ def steer(k, Q, d, L):  # a newly pressed key queues a turn (not straight back o
         if k in DIRS and len(Q) < 2:
             e, p = DIRS[k], Q[-1] if Q else d
             if e != p and (e[0] + p[0] or e[1] + p[1]): Q.append(e)
-def play(spd, wrap):  # one game; returns 1: crashed, 2: filled the board, 0: quit to the menu
+def play(spd, ed, R=None):  # one game (R: carry on a round left with HOME; ed: edges 0 walls, 1 wrap, 2 walls and rocks); returns 1: crashed, 2: filled the board, 0: quit to the menu
     global score
-    S, d, Q, score = [(GW // 2 - 3 + i, GH // 2) for i in range(3)], (1, 0), [], 0  # S: tail first; Q: turns waiting
+    S, d, Q, score, wrap, gold, gt = [(GW // 2 - 3 + i, GH // 2) for i in range(3)], (1, 0), [], 0, ed == 1, None, 0  # S: tail first; Q: turns waiting; gold: a gold apple, gt: steps it has left
     occ = {}
     for p in S: occ[p] = 1
-    f = place(occ); again = keep(lambda: redraw(S, d, f), 1); again(); show_screen(); sleep(0.5); L = [getkey()]  # L: the last key read
+    for i in range(GW * GH // 30 if ed == 2 else 0):  # rocks, never in the snake's starting row
+        p = place(occ)
+        if p and p[1] != GH // 2: occ[p] = 2
+    f = place(occ)
+    if R: S, d, Q, score, gold, gt, occ, f = R
+    live(lambda: (spd, ed, (S, d, Q, score, gold, gt, occ, f)))  # (HOME is only read between steps)
+    again = keep(lambda: redraw(S, d, f, occ, gold), 1); again(); show_screen(); sleep(0.5); L = [getkey()]  # L: the last key read
     while True:
         for i in range(max(2, max(SPEEDS[spd][2], SPEEDS[spd][1] - score // 5))):  # it speeds up as you eat
             k = rd(getkey)  # (the killswitch works here, between steps)
@@ -108,7 +118,7 @@ def play(spd, wrap):  # one game; returns 1: crashed, 2: filled the board, 0: qu
         if Q: d = Q.pop(0)
         o = S[-1]; h = (o[0] + d[0], o[1] + d[1])
         if wrap: h = (h[0] % GW, h[1] % GH)
-        grow, t = h == f, S[0]
+        grow, t = h == f or h == gold, S[0]
         if not grow: del occ[t]  # the tail moves on first, so the head may follow it into its cell
         if not (0 <= h[0] < GW and 0 <= h[1] < GH) or h in occ:  # crashed: the head flashes
             for i in range(6): head(o[0] * C, STRIP + o[1] * C, d, (FOOD, HEAD)[i & 1]); show_screen(); sleep(0.12)
@@ -120,10 +130,17 @@ def play(spd, wrap):  # one game; returns 1: crashed, 2: filled the board, 0: qu
         x, y = o[0] * C, STRIP + o[1] * C; seg(x, y, BODY); link(x, y, d, BODY); steer(rd(), Q, d, L)  # old head: body
         x, y = h[0] * C, STRIP + h[1] * C; link(x, y, (-d[0], -d[1]), BODY); head(x, y, d, HEAD); steer(rd(), Q, d, L)
         S.append(h); occ[h] = 1
-        if grow:
+        if gold and h != gold:
+            gt -= 1
+            if not gt: seg(gold[0] * C, STRIP + gold[1] * C, under(gold)); gold = None  # too slow: it's gone
+        if grow and h == gold: score += 3; gold = None; bar()
+        elif grow:
             score += 1; bar(); f = place(occ)
             if not f: show_screen(); sleep(1); return 2
             food(f[0] * C, STRIP + f[1] * C)
+            if score % 5 == 0 and not gold:  # every 5th apple: a gold one too, for a while
+                o = dict(occ); o[f] = 1; gold = place(o); gt = GW + GH
+                if gold: food(gold[0] * C, STRIP + gold[1] * C, ACCENT)
         show_screen()
 def pause():  # returns True to leave the game
     sel = 0
@@ -132,23 +149,28 @@ def pause():  # returns True to leave the game
         sel = menu(("RESUME", "THEME: " + TN, "MAIN MENU"), sel)
         if sel != 1: return sel == 2
         set_theme((th + 1) % len(THEMES))
-def game(spd, wrap):  # one game; True to play again
-    r = play(spd, wrap)
+def game(spd, wrap, R=None):  # one game; True to play again
+    r = play(spd, wrap, R); live()
     if not r: return False
     new = score > best[BS]; LAST[0] = score
     if new: best[BS] = score
     hud(score, best[BS], "SCORE", "BEST")
     status("BOARD FULL - YOU WIN!" if r == 2 else "NEW BEST!" if new else "GAME OVER", ACCENT, 0); status(MID, TEXT, 1)
     return menu(("PLAY AGAIN", "MAIN MENU"), 0) == 0
-LAST = [0]  # the last game's score
+LAST, EDGES = [0], ("WALLS", "WRAP", "ROCKS")  # the last game's score; the edge choices
 def name(): return "%dx%d" % (W // SIZES[BS], (H - 12) // SIZES[BS])  # the board picked, in cells
-SAVE = ("best", "LAST", "th")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
+SAVE = ("best", "th")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
 def main():
     global MID, BS
     use(globals())  # (opened again from the home screen: the shared code works for this game again)
     sel, spd, wrap = 0, 1, 0
     while True:
         hud(best[BS], LAST[0], "BEST", "LAST")  # this session (best on the board picked)
+        R = kept()
+        if R:  # left with HOME: straight back into it
+            spd, wrap = R[0], R[1]; again = game(*R)
+            while again: again = game(spd, wrap)
+            continue
         sel = menu(("PLAY", "THEME: " + TN, "CONTROLS", "QUIT"), max(0, sel))
         if sel in (-1, 3): break
         if sel == 1: set_theme((th + 1) % len(THEMES))
@@ -156,13 +178,13 @@ def main():
         else:
             n = 0
             while True:  # pick an item to change it; START to play
-                n = menu(("START", "SPEED: " + SPEEDS[spd][0], "BOARD: " + name(), "EDGES: " + ("WRAP" if wrap else "WALL")), n)
+                n = menu(("START", "SPEED: " + SPEEDS[spd][0], "BOARD: " + name(), "EDGES: " + EDGES[wrap]), n)
                 if n < 1: break
                 if n == 1: spd = (spd + 1) % 3
                 if n == 2: BS = (BS + 1) % len(SIZES); set_size(BS); stat(0, "BEST", best[BS])
-                if n == 3: wrap = 1 - wrap
+                if n == 3: wrap = (wrap + 1) % 3
             if n == 0:
-                MID = "%s - %s - %s" % (SPEEDS[spd][0], name(), "WRAP" if wrap else "WALLS")
+                MID = "%s - %s - %s" % (SPEEDS[spd][0], name(), EDGES[wrap])
                 while game(spd, wrap): pass
 hud, stat, status, item, controls = keep(hud, 1), keep(stat, 0, lambda a: a[0]), keep(status, 0, lambda a: a[2]), keep(item, 0, lambda a: a[0]), keep(controls)  # the draws the killswitch logs
 if not (hub and hub.go): main()  # (opened from the home screen, it calls main() itself)

@@ -1,4 +1,4 @@
-# NUMBER SLIDE (fx-CG100) arrows or 4/6/8/2: slide  OK/EXE: pick  DEL: pause (in menu: quit)  x: black screen
+# NUMBER SLIDE (fx-CG100) arrows or 4/6/8/2: slide  0 SHIFT: undo  OK/EXE: pick  DEL: pause (in menu: quit)  x: black screen
 try: from casioplot import *
 except ImportError: print("slide.py is for the calculator. On a PC run slide_pc.py instead."); raise SystemExit
 try: import homekey as hub  # homekey.py: the home screen (home.py) shares its font measures and pauses this game when HOME is pressed
@@ -6,7 +6,7 @@ except ImportError: hub = None
 from random import randint, random
 from gamekit import *  # gamekit.py: sleep, the font measures (FM, AW, TL), tw and rect, loaded once for every game and the home screen
 FM = dict(FM)  # this game's own copy, as it adds its keycap sizes
-KEYS = (("< > ^ v", "slide tiles"), ("4 6 8 2", "slide tiles"), ("OK EXE", "choose"),
+KEYS = (("< > ^ v", "slide tiles"), ("4 6 8 2", "slide tiles"), ("0 SHIFT", "undo (3 a game)"),
         ("DEL", "pause / quit"))  # controls screen: keys, what they do
 TIPS = ("Equal tiles join: 2+2 is 4", "Each join adds its value", "to your score. Make 2048!")
 PACE = 0.13  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel
@@ -38,7 +38,7 @@ rows = [[r * 4 + c for c in range(4)] for r in range(4)]
 cols = [[r * 4 + c for r in range(4)] for c in range(4)]
 LINES = (rows, [[x[3 - i] for i in range(4)] for x in rows], cols, [[x[3 - i] for i in range(4)] for x in cols])
 DIRS = {23: 0, 71: 0, 25: 1, 73: 1, 14: 2, 62: 2, 34: 3, 82: 3}
-BACK = (64, 22)  # DEL and back keys
+BACK, UNDO = (64, 22), (91, 31)  # DEL and back keys; 0 and SHIFT
 OK = (95, 24)    # EXE and OK
 def tile(i, v):
     x, y, n, t = BX + GAP + (i % 4) * (TS + GAP), BY + GAP + (i // 4) * (TS + GAP), 0, v
@@ -127,16 +127,23 @@ def pause(g, score, best):
         hud(score, best)
         status("PAUSED", ACCENT)
         show_grid(g)
-def play(fours, best):
-    g, score, won = [0] * 16, 0, False
+def play(fours, best, R=None):  # R: carry on a game left with HOME
+    g, score, won, ud, past = [0] * 16, 0, False, 3, None  # ud: undos left; past: the board and score before the last slide
     spawn(g, fours); spawn(g, fours)
-    info = "New tiles: " + ("2 and 4" if fours else "2 only")
-    hud(0, best)
+    if R: fours, best, g, score, won, ud, past = R
+    live(lambda: (fours, best, g, score, won, ud, past))
+    def tag(): return "Tiles: " + ("2, 4" if fours else "2") + "   Undo: %d" % ud
+    info = tag()
+    hud(score, best)
     status(info, DIM); clear_panel(ROW + 26)  # rows 1 to 3 empty
+    if won: msg(WIN[0], WIN[1], ACCENT)
     show_grid(g)
     show_screen()
     while True:
-        k = press(tuple(DIRS) + BACK)
+        k = press(tuple(DIRS) + BACK + UNDO)
+        if k in UNDO:  # back one slide (once in a row)
+            if ud and past: g[:], score, past, ud = past[0], past[1], None, ud - 1; show_grid(g); stat(0, "SCORE", score); info = tag(); status(info, DIM); show_screen()
+            continue
         if k in BACK:
             if won: clear_panel(ROW + 26)  # the pause menu goes over the win message
             if pause(g, score, best): return score, None
@@ -145,8 +152,9 @@ def play(fours, best):
             else: clear_panel(ROW + 26)
             show_screen()
             continue
-        gain = slide(g, DIRS[k])
+        o = (g[:], score); gain = slide(g, DIRS[k])
         if gain < 0: continue
+        past = o
         spawn(g, fours)
         show_grid(g)
         if gain:
@@ -160,11 +168,13 @@ def play(fours, best):
             msg(WIN[0], WIN[1], ACCENT)
         if stuck(g):
             if won: clear_panel(ROW + 26)
-            status("No moves left!", ACCENT, 1)
-            return score, menu(("PLAY AGAIN", "MAIN MENU"), 0) == 0
+            status("No moves left!", ACCENT, 1); u = ud > 0 and past is not None
+            m = menu(("UNDO", "PLAY AGAIN", "MAIN MENU")[1 - u:], 0) + 1 - u
+            if m == 0: g[:], score, past, ud = past[0], past[1], None, ud - 1; clear_panel(ROW + 26); show_grid(g); stat(0, "SCORE", score); info = tag(); status(info, DIM); show_screen(); continue
+            return score, m == 1
         show_screen()
 DEMO = [2, 4, 8, 16, 256, 128, 64, 32, 512, 1024, 2048, 4096, 0, 0, 2, 0]
-K = [0, 0, 0]; SAVE = ("K", "th")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
+K = [0, 0, 0]; SAVE = (("K", 0, 2), "th")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
 def main():  # K: best, last and fours setting, kept for the next time main() runs (from the home screen)
     use(globals())  # (opened again from the home screen: the shared code works for this game again)
     scene()
@@ -172,6 +182,11 @@ def main():  # K: best, last and fours setting, kept for the next time main() ru
     while True:
         show_grid(DEMO)
         hud(best, last, "BEST", "LAST")
+        R = kept()
+        if R:  # left with HOME: straight back into it
+            fours, best = R[0], R[1]; last, again = play(fours, best, R); live(); best = max(best, last); K[:] = [best, last, fours]
+            while again: last, again = play(fours, best); live(); best = max(best, last); K[:] = [best, last, fours]
+            continue
         sel = menu(("PLAY", "THEME: " + TN, "CONTROLS", "QUIT"), max(0, sel))
         if sel in (-1, 3): K[:] = [best, last, fours]; break
         if sel == 1: set_theme((th + 1) % len(THEMES)); scene()
@@ -182,7 +197,7 @@ def main():  # K: best, last and fours setting, kept for the next time main() ru
             again = 0 <= f < 2
             if again: fours = f
             while again:
-                last, again = play(fours, best)
+                last, again = play(fours, best); live()
                 best = max(best, last); K[:] = [best, last, fours]
 hud, stat, status, msg = keep(hud, 1, re=lambda *a: show_grid([drawn[:16], scene()][0]) or hud(*a)), keep(stat, 0, lambda a: a[0]), keep(status, 0, lambda a: (a + (0,))[2]), keep(msg)
 item, clear_panel, controls = keep(item, 0, lambda a: a[0]), keep(clear_panel, 0, lambda a: a[0]), keep(controls)  # the draws the killswitch logs (hud: the board first, as it shows now)

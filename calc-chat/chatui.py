@@ -171,6 +171,7 @@ def _catalog(s):  # CATALOG: arrows pick (past the edge: the next section), OK o
         if 0 <= j < N: _cell(C, n, i, 0); i = j; _cell(C, n, i, 1); _cp.show_screen(); continue
         n = (n + (1 if j >= N else -1)) % len(C); M = len(C[n][1]); i = 0 if k == 25 else M - 1 if k == 23 else min(i % 6 if k == 34 else (M - 1) // 6 * 6 + i % 6, M - 1); new = 1
 def _home(s):  # HOME: the home screen, while the chat waits; back here, draw it again
+    _ST["k"] = s  # (the home screen leaves the chat: the line being typed is kept)
     if hub and hub.go and hub.go("chat"): _all(s); return 1
 def print(*a):  # the chat's lines go up the screen (drawn when it waits for you)
     for t in " ".join([str(x) for x in a]).split("\n"): _L.append((t, _INK, _math(t)))
@@ -189,7 +190,7 @@ def _tpl(s, t):  # template t typed at the cursor, which goes into its first box
     if j: _ST["i"] = i + j[0]
     return s
 def input(p=""):  # type with the calculator's keys; EXE sends it
-    s, e = "", 0; _ST["sh"] = _ST["o"] = _ST["i"] = 0; _all(s)  # e: the last key was a DEL that emptied the line
+    s, e = _ST.pop("k", ""), 0; _ST["sh"] = _ST["o"] = 0; _ST["i"] = len(s); _all(s)  # e: the last key was a DEL that emptied the line
     try:
         while True:
             k = _press(lambda: _idle(s)); d, e, sh, o = e, 0, _ST["sh"], _ST["o"]; _ST["sh"] = _ST["o"] = 0

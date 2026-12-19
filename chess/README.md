@@ -27,7 +27,7 @@ The CPU looks a few moves ahead and counts what the pieces are worth.
 
 ## Menus
 
-The main menu shows how many games you have won and lost against the CPU this session. **LOAD GAME** carries on with a saved game (see below). Pick **THEME** to switch the colour theme: NIGHT, PAPER, WOOD, FOREST, OCEAN, CANDY, SUNSET, RETRO or MONO. It starts on WOOD. The theme stays the same until you quit. **CONTROLS** shows the keys.
+The main menu shows how many games you have won and lost against the CPU this session. **CONTINUE** (shown once you've left a game from the pause menu) carries on with that game. **LOAD GAME** opens your named saves (see [Saving games](#saving-games)). Pick **THEME** to switch the colour theme: NIGHT, PAPER, WOOD, FOREST, OCEAN, CANDY, SUNSET, RETRO or MONO. It starts on WOOD. The theme stays the same until you quit. **CONTROLS** shows the keys.
 
 After **PLAY**, pick **CPU: EASY**, **CPU: NORMAL**, **CPU: HARD** or **2 PLAYERS**.
 
@@ -36,40 +36,34 @@ Press `DEL` (calculator) or `Esc` (PC) during your turn, with no piece picked, t
 - **RESUME**: carry on playing.
 - **UNDO MOVE**: take back the last move. Against the CPU, this takes back the CPU's reply and your move before it.
 - **THEME**: switch to the next colour theme.
-- **SAVE GAME**: save the game (see below).
-- **MAIN MENU**: stop this game and go back to the menu.
+- **SAVE GAME**: save the game under a name.
+- **MAIN MENU**: go back to the menu. The game is kept: **CONTINUE** in the main menu carries on with it, at the same CPU level, and you can still undo its moves. Starting a new game with **PLAY** drops it.
 
 When a game ends, pick **PLAY AGAIN**, **UNDO MOVE** (to go back and try something else) or **MAIN MENU**.
 
-## Saving a game
+## Saving games
 
-Pick **SAVE GAME** in the pause menu, then type a name of up to 8 letters and digits on the keys shown in the panel. Move between keys with the arrows and press `OK` on each letter. `DEL` deletes a letter, or leaves when the name is empty. Press `OK` on the **OK** key to save. Saving under a name that is already used replaces that save.
+Pick **SAVE GAME** in the pause menu, then type a name of up to 8 letters and digits on the keys shown in the panel. Move between keys with the arrows and press `OK` on each letter. `DEL` deletes a letter, or leaves when the name is empty. Press `OK` on the **OK** key to save. You can keep several games; saving under a name already used replaces that save.
 
 To carry on, pick **LOAD GAME** in the main menu:
 
 - **GAME: name**: press `OK` to go to the next saved game.
-- **LOAD IT**: carry on with that game. The CPU level or 2-player mode is saved with it, and you can still undo moves made before the save.
-- **DELETE IT**: delete that save. A menu asks you to make sure first.
-- **TYPE A CODE**: load a game from its code (shown when you save on the calculator; on PC, the letters after its name in `chsaves.txt`).
+- **LOAD IT**: carry on with that game, at the same CPU level or with 2 players. You can still undo moves made before the save.
+- **DELETE IT**: delete that save, after asking you to make sure.
 
-### On the calculator
+Saves are kept in memory, not in a file. On the calculator they last like the game in progress (below). On PC they last while the game is open, including hidden behind the home screen.
 
-The calculator's Python can't write files (`open()` gives `None` for everything), so saves are kept in Python's memory instead. They stay there with the calculator on or off, and while you go between games and the home screen. Opening another app or the Editor clears them.
+## Keeping games and scores
 
-After saving, the game also shows the save's code. Write it down if you want to keep the game for good: **LOAD GAME** > **TYPE A CODE** loads it again, even on PC. The code gets longer as the game goes on: about 1 letter per move.
-
-### On PC
-
-Saves go in `chsaves.txt` next to the game and stay there.
+The game you're playing is kept in memory after every move until you start a new one: leave it with **MAIN MENU**, go to other games with `HOME`, or stop with `AC` (and turn the calculator off), then **CONTINUE** carries on. Opening the Editor or another calculator app clears it. Your won, lost and drawn count against the CPU and your theme go into the [home screen's save code](../home/README.md#keeping-scores-after-leaving-the-python-app), so they last after leaving the Python app too. A game in progress isn't part of the save code.
 
 ## Files
 
 | File | For | Notes |
 |---|---|---|
 | `chess.py` | fx-CG100 calculator | Uses only the built-in `casioplot` and `random`. Under 300 lines for the calculator. Needs `gamekit.py` and `gameui.py` (in the `home` folder) next to it. |
-| `chesslib.py` | Both | The rules of chess, the CPU and save codes. Copy it to the calculator next to `chess.py`, and keep it next to `chess_pc.py` on PC. |
+| `chesslib.py` | Both | The rules of chess and the CPU. Copy it to the calculator next to `chess.py`, and keep it next to `chess_pc.py` on PC. |
 | `chess_pc.py` | PC (Windows / Mac / Linux) | Needs only Python 3 with `tkinter`. It plays `chess.py` itself, using `plot_pc.py` and `gameui.py` from the `home` folder, so keep the folders together. It sets only the PC keys and the key names on the controls screen. |
-| `chsaves.txt` | PC | Your saved games. The game makes it the first time you save. |
 
 ## Calculator controls
 
@@ -78,6 +72,7 @@ Saves go in `chsaves.txt` next to the game and stay there.
 | `<` `>` `^` `v` | Move the cursor (hold to keep moving) |
 | `4` `6` `8` `2` | Move the cursor (left, right, up, down, hold to keep moving) |
 | `\|<` `>\|` | Jump to the previous / next piece that can move |
+| `0` or `SHIFT` | Hint: the CPU picks up its best move for you and points at where it goes; press `OK` to make it |
 | `OK` or `EXE` | Pick a piece, move it to the cursor, choose in menus |
 | `DEL` | Put the picked piece down, pause menu (in the main menu: quit) |
 | `×` | Killswitch: the screen goes black at once and the game stops; press `×` again to carry on |
@@ -88,6 +83,7 @@ Saves go in `chsaves.txt` next to the game and stay there.
 |---|---|
 | Arrow keys or `W` `A` `S` `D` | Move the cursor (hold to keep moving) |
 | `Q` / `E` (or `Tab`) | Jump to the previous / next piece that can move |
+| `Z` | Hint: the CPU picks your best move; `Space` makes it |
 | `Space` or `Enter` | Pick a piece, move it to the cursor, choose in menus |
 | `Esc` or `Backspace` | Put the picked piece down, pause menu (in the main menu: quit) |
 | `X` | Killswitch: the screen goes black at once and the game stops; press `X` again to carry on |

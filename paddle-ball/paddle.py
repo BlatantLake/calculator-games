@@ -9,14 +9,14 @@ from gamekit import *  # gamekit.py: sleep, the font measures (FM, AW, TL), tw a
 FM = dict(FM)  # this game's own copy, as it adds its keycap sizes
 KEYS = (("^ v 8 2", "move paddle"), ("SHIFT 0", "2P: left paddle"), ("TOOLS EXE", "2P: right paddle"),
         ("DEL", "pause / quit"))  # keys, what they do
-TIPS = ("Where the ball hits the paddle", "sets the angle it flies off at.")
+TIPS = ("Where the ball hits sets its angle;", "a moving paddle adds spin.")
 PACE = 0.13  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel
 TICK = 0.01  # the wait after each frame of play (times PACE): raise it to slow the game down, lower it to speed it up
 HELD = 0.0085  # a key read takes ~8.75 ms with no key down but ~0 with one: pad held reads (rd) to match
 # ===================== game (same as PC) =====================
 from gameui import *; use(globals())  # gameui.py: the themes, menus, controls screen, info boxes, key waits and killswitch every game shares
 W, H, PX, PW, BOT, ROW = 384, 192, 188, 188, 182, 82  # screen; menus: panel x and width, window bottom, top button row
-STRIP, PH, NX, WIN = 14, 32, 191, 7  # top bar height, paddle height, net's left column, points to win
+STRIP, PH, NX, WN = 14, 32, 191, [7]  # top bar height, paddle height, net's left column, points to win (a list: kept in save codes)
 XS, MIDY, OK, BACK, WHITE = (6, 374), 103, (95, 24), (64, 22), (255, 255, 255)  # each paddle's left column, middle of the court
 UP, DN = ((31, 14, 62), (36,)), ((91, 34, 82), (95,))  # up, down: P1 SHIFT 0 (or ^ v 8 2), P2 TOOLS EXE; with the CPU, any
 LV = (("EASY", 1.5, 16, 0), ("MEDIUM", 2.2, 12, 1), ("HARD", 3.0, 21, 2))  # CPU: name, paddle speed, aim error, how it aims
@@ -29,7 +29,7 @@ def set_theme(n):
     TN, (BG, PANEL, TEXT, DIM, ACCENT, BAD, FIELD), PADC, BALL, NET = t[0], c[:7], c[7:9], c[9], c[10]
     SEL = (20, 20, 20) if sum(ACCENT) > 450 else WHITE  # text on a picked item
 set_theme(0)
-score, stats, SHOWN = [0, 0], [0, 0], [0, 0, 0]  # score: left, right; stats: wins, losses against the CPU; top bar
+score, stats, RL, SHOWN = [0, 0], [0, 0], [0], [0, 0, 0]  # score: left, right; stats: wins, losses against the CPU; RL: longest rally; top bar
 SHB = [(i, j) for j in range(5) for i in range(5) if (i in (0, 4)) + (j in (0, 4)) < 2]  # the ball: 5x5, corners cut
 def scene(a, b, t, e, nx):  # paint the field in columns a to b-1, rows t to e-1, with the dashed net in columns nx, nx+1, just after clear_screen
     if FIELD != WHITE: rect(a, t, b - a, e - t, FIELD)  # (white needs no painting)
@@ -53,9 +53,9 @@ def ball(o, n, sp=set_pixel):  # move the ball from top left o to n (0: off scre
         if p not in N: sp(p[0], p[1], bg(p[0], p[1]))
     for p in N:
         if p not in O: sp(p[0], p[1], BALL)
-def bar():  # the top bar: both scores and the game in the middle; only what changed
+def bar(rl=0):  # the top bar: both scores and the game (or a long rally) in the middle; only what changed
     f = FM["small"]; y = (STRIP - f[2]) // 2 - f[1]
-    for k, s, c in ((0, "%s %d" % (NAMES[0], score[0]), PADC[0]), (1, MID, TEXT), (2, "%s %d" % (NAMES[1], score[1]), PADC[1])):
+    for k, s, c in ((0, "%s %d" % (NAMES[0], score[0]), PADC[0]), (1, "RALLY %d" % rl if rl > 3 else MID, TEXT), (2, "%s %d" % (NAMES[1], score[1]), PADC[1])):
         if not SHOWN[k] or SHOWN[k][0] != s:
             if SHOWN[k]: rect(SHOWN[k][1] - 1, y + f[1] - 1, SHOWN[k][2] + 2, f[2] + 2, PANEL)
             w = tw(s, "small"); x = (6, (W - w) // 2, W - 6 - w)[k]; draw_string(x, y, s, c, "small"); SHOWN[k] = (s, x, w)
@@ -72,10 +72,12 @@ def aim(cpu, fx, fy, vx, vy):  # where the CPU wants its paddle's middle
     y, h = fy + vy * (XS[1] - 5 - fx) / vx - STRIP, H - 5 - STRIP  # hard: work out where it will arrive, bounces and all
     y %= 2 * h
     return STRIP + (2 * h - y if y > h else y) + 2.5
-def play(cpu):  # one game, first to WIN points; cpu: CPU level for the right paddle, -1 for 2 players; returns the winner, -1: quit
-    P = [[MIDY - PH / 2, 0], [MIDY - PH / 2, 0]]  # each paddle: top, frames its keys have been held
-    score[0] = score[1] = 0; srv, ob, err = int(random() * 2), 0, 0.0  # srv: the side the next serve goes to
+def play(cpu, R=None):  # one game (R: carry on one left with HOME), first to WIN points; cpu: CPU level for the right paddle, -1 for 2 players; returns the winner, -1: quit
+    P = [[MIDY - PH / 2, 0, 0], [MIDY - PH / 2, 0, 0]]  # each paddle: top, frames its keys have been held, how far it moved this frame (spin)
+    score[0] = score[1] = 0; srv, ob, err, rl = int(random() * 2), 0, 0.0, 0  # srv: the side the next serve goes to; rl: hits in this rally
     fx, fy, vx, vy, t, spd = NX - 1.5, 60 + random() * 80, 0.0, 0.0, 0, 0
+    if R: P, score[:], srv, err, rl, fx, fy, vx, vy, t, spd = R
+    live(lambda: (cpu, (P, score[:], srv, err, rl, fx, fy, vx, vy, t, spd)))
     redraw(P)
     while True:
         k = rd(); t += 1
@@ -94,7 +96,7 @@ def play(cpu):  # one game, first to WIN points; cpu: CPU level for the right pa
                 n += (4 if q[1] < 6 else 7) * ((k in v) - (k in u))
             n = max(STRIP, min(H - PH, n))
             if int(n) != int(q[0]): paddle(XS[p], int(q[0]), int(n), PADC[p])
-            q[0] = n
+            q[2] = n - q[0]; q[0] = n
         if not spd:  # the ball waits by the net a moment, then goes to srv's side
             if t > 45: spd = 2.6; a = random() - 0.5; vx, vy = spd * cos(a) * (2 * srv - 1), spd * sin(a); err = (random() * 2 - 1) * LV[cpu][2]
         else:
@@ -105,14 +107,15 @@ def play(cpu):  # one game, first to WIN points; cpu: CPU level for the right pa
             m = 0 if vx < 0 and nx < XS[0] + 4 <= fx else 1 if vx > 0 and fx + 5 <= XS[1] < nx + 5 else -1  # a paddle's face reached
             if m >= 0 and ny + 5 > P[m][0] and ny < P[m][0] + PH:  # off at an angle set by where it hit: up to 57 degrees
                 a = max(-1.0, min(1.0, (ny + 2.5 - P[m][0] - PH / 2) / (PH / 2 + 2))); spd = min(5.5, spd + 0.1)
+                a = max(-1.1, min(1.1, a + P[m][2] * 0.06))  # spin: a paddle moving as it hits pushes the ball its way
                 vx, vy, nx = spd * cos(a) * (1 - 2 * m), spd * sin(a), (XS[0] + 4.0, XS[1] - 5.0)[m]
-                err = (random() * 2 - 1) * LV[cpu][2]
+                err = (random() * 2 - 1) * LV[cpu][2]; rl += 1; RL[0] = max(RL[0], rl); rl > 3 and bar(rl)
             fx, fy = nx, ny
             if fx < -5 or fx > W:  # out: a point to the other side, who then gets served at
-                w = int(fx < 0); ball(ob, 0); ob = 0; score[w] += 1; bar()
+                w = int(fx < 0); ball(ob, 0); ob = 0; score[w] += 1; rl = 0; bar()
                 for p in (0, 1): paddle(XS[p], -1, int(P[p][0]), PADC[p])  # (the ball may have run over one)
                 show_screen(); sleep(0.5)
-                if score[w] >= WIN: return w
+                if score[w] >= WN[0]: return w
                 srv, fx, fy, vx, vy, t, spd = 1 - w, NX - 1.5, 60 + random() * 80, 0.0, 0.0, 0, 0
         n = (int(fx), int(fy))
         if n != ob: ball(ob, n); ob = n
@@ -126,27 +129,36 @@ def pause():  # returns True to leave the game
         set_theme((th + 1) % len(THEMES))
 def mode(cpu):  # who plays the right paddle: the CPU at level cpu, or (-1) player 2
     global NAMES, MID
-    NAMES, MID = (("YOU", "CPU"), "%s - FIRST TO %d" % (LV[cpu][0], WIN)) if cpu >= 0 else (("P1", "P2"), "FIRST TO %d" % WIN)
-def game(cpu):  # one game; True to play again
-    w = play(cpu)
+    NAMES, MID = (("YOU", "CPU"), "%s - FIRST TO %d" % (LV[cpu][0], WN[0])) if cpu >= 0 else (("P1", "P2"), "FIRST TO %d" % WN[0])
+def game(cpu, R=None):  # one game; True to play again
+    w = play(cpu, R); live()
     if w < 0: return False
     if cpu >= 0: stats[w] += 1
     hud(score[0], score[1], NAMES[0], NAMES[1])
-    status(("YOU WIN!", "CPU WINS!")[w] if cpu >= 0 else "P%d WINS!" % (w + 1), ACCENT, 0); status(MID, TEXT, 1)
+    status(("YOU WIN!", "CPU WINS!")[w] if cpu >= 0 else "P%d WINS!" % (w + 1), ACCENT, 0); status("%s  Best rally %d" % (MID.split(" - ")[-1], RL[0]), TEXT, 1)
     return menu(("PLAY AGAIN", "MAIN MENU"), 0) == 0
-SAVE = ("stats", "th")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
+SAVE = ("stats", "th", "WN", "RL")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
 def main():
     use(globals())  # (opened again from the home screen: the shared code works for this game again)
-    sel, cs = 0, 1
+    sel, cs = 0, 1; WN[0] = WN[0] if WN[0] in (3, 5, 7, 11) else 7  # (a save code from before the choice)
     while True:
         hud(stats[0], stats[1], "WINS", "LOSSES")  # against the CPU, this session
+        R = kept()
+        if R:  # left with HOME: straight back into it
+            c = R[0]; mode(c); again = game(*R)
+            while again: again = game(c)
+            continue
         sel = menu(("PLAY", "THEME: " + TN, "CONTROLS", "QUIT"), max(0, sel))
         if sel in (-1, 3): break
         if sel == 1: set_theme((th + 1) % len(THEMES))
         elif sel == 2: controls()
         else:
-            n = menu(("CPU: EASY", "CPU: MEDIUM", "CPU: HARD", "2 PLAYERS"), cs)
-            if n >= 0:
+            n = menu(("CPU: EASY", "CPU: MEDIUM", "CPU: HARD", "2 PLAYERS"), cs); j = 0
+            while n >= 0:  # START, or change the points to win
+                j = menu(("START", "FIRST TO: %d" % WN[0]), j)
+                if j != 1: break
+                WN[0] = (3, 5, 7, 11)[((3, 5, 7, 11).index(WN[0]) + 1) % 4]
+            if n >= 0 and j == 0:
                 cs, c = n, (n if n < 3 else -1); mode(c)
                 while game(c): pass
 redraw, hud, ball, status, item, controls = keep(redraw, 1), keep(hud, 1), keep(ball, re=lambda o, n: ball(0, n)), keep(status, 0, lambda a: a[2]), keep(item, 0, lambda a: a[0]), keep(controls)  # the draws the killswitch logs

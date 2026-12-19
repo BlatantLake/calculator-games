@@ -1,4 +1,4 @@
-# BLOCK FALL (fx-CG100) < > or 4 6: move  ^ 8 OK: turn  v 2: drop faster  EXE: drop  DEL: pause (in menu: quit)  x: black screen
+# BLOCK FALL (fx-CG100) < > or 4 6: move  ^ 8 OK: turn  v 2: drop faster  EXE: drop  SHIFT 0: hold  DEL: pause (in menu: quit)  x: black screen
 try: from casioplot import *
 except ImportError: print("fall.py is for the calculator. On a PC run fall_pc.py instead."); raise SystemExit
 try: import homekey as hub  # homekey.py: the home screen (home.py) shares its font measures and pauses this game when HOME is pressed
@@ -6,8 +6,8 @@ except ImportError: hub = None
 from random import randint
 from gamekit import *  # gamekit.py: sleep, the font measures (FM, AW, TL), tw and rect, loaded once for every game and the home screen
 FM = dict(FM)  # this game's own copy, as it adds its keycap sizes
-KEYS = (("< > 4 6", "move"), ("^ 8 OK", "turn"), ("v 2", "drop faster"), ("EXE", "drop"), ("DEL", "pause / quit"))  # keys, what they do
-TIPS = ("Fill a row from side to side", "to clear it. 4 rows: big bonus.")
+KEYS = (("< > 4 6", "move"), ("^ 8 OK", "turn"), ("v 2 EXE", "faster / drop"), ("SHIFT 0", "hold"), ("DEL", "pause / quit"))  # keys, what they do
+TIPS = ("Full rows clear. Clear again", "with the next piece: combo!")
 PACE = 0.13  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel
 HELD = 0.0085  # a key read takes ~8.75 ms with no key down but ~0 with one: pad held reads (rd) to match
 # ===================== game (same as PC) =====================
@@ -15,7 +15,8 @@ from gameui import *; use(globals())  # gameui.py: the themes, menus, controls s
 W, H, PX, PW, BOT, ROW = 384, 192, 188, 188, 182, 82  # screen; menus: panel x and width, window bottom, top button row
 C, NW, NH, BX, BY = 9, 10, 20, 49, 6  # cell size, the well's width and height in cells, its top left corner
 OK, BACK, WHITE = (95, 24), (64, 22), (255, 255, 255)
-LEFT, RIGHT, TURN, SOFT, DROP = (23, 71), (25, 73), (14, 62, 24), (34, 82), (95,)  # < 4, > 6, ^ 8 OK, v 2, EXE
+LEFT, RIGHT, TURN, SOFT, DROP, HOLD = (23, 71), (25, 73), (14, 62, 24), (34, 82), (95,), (31, 91)  # < 4, > 6, ^ 8 OK, v 2, EXE, SHIFT 0
+MODES = ("CLASSIC", "DIG", "40 ROWS")  # DIG: clear 10 rows of rubble; 40 ROWS: clear 40 rows in as few pieces as you can
 SHAPES = ((4, ((0, 1), (1, 1), (2, 1), (3, 1))), (2, ((0, 0), (1, 0), (0, 1), (1, 1))), (3, ((1, 0), (0, 1), (1, 1), (2, 1))), (3, ((1, 0), (2, 0), (0, 1), (1, 1))),  # each piece: the box it turns in, its cells
           (3, ((0, 0), (1, 0), (1, 1), (2, 1))), (3, ((0, 0), (0, 1), (1, 1), (2, 1))), (3, ((2, 0), (0, 1), (1, 1), (2, 1))))  # (the long one, square, T, S, Z, J, L)
 PTS, DAS, ARR = (0, 100, 300, 500, 800), 16, 3  # points for 1-4 rows (x level); a held move repeats after DAS key reads, then every ARR
@@ -28,8 +29,8 @@ def set_theme(n):
     LITE, GHOST = [mix(x, WHITE, 0.4) for x in PC], [mix(WELL, x, 0.45) for x in PC]  # each piece's lit top edge, and its faint landing spot
     SEL = (20, 20, 20) if sum(ACCENT) > 450 else WHITE  # text on a picked item
 set_theme(0)
-K = [0, 0, 1]  # best score, last score, the level picked to start on (kept between games, and in save codes)
-SAVE = ("K", "th")  # what the home screen's save code keeps
+K, BF = [0, 0, 1], [0, 0, 0]  # best score, last score, the level picked to start on; BF: the mode, DIG best, 40 ROWS best (fewest pieces) (kept between games; save codes keep all but the last score)
+SAVE = (("K", 0, 2), "th", "BF")  # what the home screen's save code keeps
 def cell(x, y, v, ghost=0):  # cell x, y of the well: empty (0), piece v, or the faint spot where piece v will land
     a, b = BX + x * C, BY + y * C
     if y < 0: return
@@ -60,12 +61,15 @@ def show(B, p, D):  # draw piece p and its landing spot, changing only cells tha
     for c in N:
         if D.get(c) != N[c]: cell(c[0], c[1], N[c][0], N[c][1])
     D.clear(); D.update(N)
-def side(t, nx, sc, ln, lv):  # the panel in play: title, score and rows, the next piece, the level and best
+def mini(t, cx, cy, dim=0):  # piece t, small, centred on cx, cy (dim: greyed, as a held piece that can't be swapped yet)
+    n, P = SHAPES[t]; w = max([x for x, y in P]) + 1; m = min([y for x, y in P]); h = max([y for x, y in P]) - m + 1; c, l = (DIM, DIM) if dim else (PC[t + 1], LITE[t + 1])
+    for x, y in P: a, b = cx - w * 4 + x * 8, cy - h * 4 + (y - m) * 8; rect(a, b, 7, 7, c); rect(a, b, 7, 1, l)
+def side(t, nx, sc, ln, lv, hd=-1, ch=1, cb=0, gl="", np=0):  # the panel in play: title, score and rows, the next and held pieces, the level (or goal) and best
     rect(PX - 4, 0, W - PX + 4, H, BG); ctext(PX + PW // 2, 6, t, TEXT, fit(t, PW)); stat(0, "SCORE", sc); stat(1, "ROWS", ln)
-    rbox(PX, ROW, PW, 48, PANEL); draw_string(PX + 6, ROW + 4, "NEXT", DIM, "small"); n, P = SHAPES[nx]; w = max([x for x, y in P]) + 1; h = max([y for x, y in P]) - min([y for x, y in P]) + 1
-    for x, y in P:
-        a, b = PX + PW // 2 - w * C // 2 + x * C, ROW + 24 - h * C // 2 + (y - min([y for x, y in P])) * C; rect(a, b, C - 1, C - 1, PC[nx + 1]); rect(a, b, C - 1, 1, LITE[nx + 1])
-    status("LEVEL %d" % lv, ACCENT, 2); status("BEST %d" % max(K[0], sc), TEXT, 3)
+    rbox(PX, ROW, PW, 48, PANEL); draw_string(PX + 6, ROW + 4, "NEXT", DIM, "small"); draw_string(PX + PW // 2 + 6, ROW + 4, "HOLD", DIM, "small"); rect(PX + PW // 2, ROW + 6, 1, 36, mix(PANEL, DIM, 0.5))
+    mini(nx, PX + PW // 4, ROW + 28)
+    if hd >= 0: mini(hd, PX + 3 * PW // 4, ROW + 28, not ch)
+    status(gl or ("LEVEL %d" % lv + ("  COMBO x%d" % cb if cb > 1 else "")), ACCENT, 2); status("BEST %d" % max(K[0], sc) if not gl else "PIECES %d" % np, TEXT, 3)
 def hud(a, b, la, lb):  # a little well with a few pieces in a window, the title and two numbers in boxes; callers fill menu rows 0-3
     clear_screen(); rect(8, 10, 172, BOT - 10, WELL)
     for i in range(len(DEMO)):
@@ -79,11 +83,18 @@ def bag(Q):  # the next piece: each of the 7 comes once in every 7, in a shuffle
         Q[:] = list(range(7))
         for i in range(6, 0, -1): j = randint(0, i); Q[i], Q[j] = Q[j], Q[i]
     return Q.pop()
-def play(lv):  # one game; returns the score, or -1 if left from the pause menu
-    B, Q, D, sc, ln = [[0] * NW for i in range(NH)], [], {}, 0, 0
+def rubble(B, n):  # the bottom n rows: rubble, each row with one gap (DIG mode)
+    for y in range(NH - n, NH): g = randint(0, NW - 1); B[y] = [0 if x == g else randint(1, 7) for x in range(NW)]
+def play(lv, md=0, R=None):  # one game in mode md (R: carry on one left with HOME); returns the score (DIG: the rubble left as a minus when lost; 40 ROWS: pieces), or -1 if left from the pause menu
+    B, Q, D, sc, ln, hd, ch, cb, np, dg = [[0] * NW for i in range(NH)], [], {}, 0, 0, -1, 1, 0, 1, 10 if md == 1 else 0  # hd: the held piece; ch: can hold; cb: combo; np: pieces; dg: rubble rows left
+    if dg: rubble(B, dg)
     def new(t): n = SHAPES[t][0]; return (t, 0, (NW - n) // 2, -1 if t == 0 else 0)  # a piece at the top, in the middle
+    def goal(): return ("RUBBLE LEFT %d" % dg) if md == 1 else ("ROWS LEFT %d" % max(0, 40 - ln)) if md == 2 else ""
+    def pane(): side(MODES[md] if md else "BLOCK FALL", nx, sc, ln, lv, hd, ch, cb, goal(), np)
     nx = bag(Q); p = new(bag(Q))
-    def draw(): clear_screen(); rect(0, 0, PX - 4, H, BG); well(B); D.clear(); show(B, p, D); side("BLOCK FALL", nx, sc, ln, lv)
+    if R: B, Q, sc, ln, lv, hd, ch, cb, np, dg, nx, p = R
+    live(lambda: (md, (B, Q, sc, ln, lv, hd, ch, cb, np, dg, nx, p)))
+    def draw(): clear_screen(); rect(0, 0, PX - 4, H, BG); well(B); D.clear(); show(B, p, D); pane()
     again = keep(draw, 1); again(); show_screen(); L, n, t = [getkey()], 0, 0  # L: the last key read; n: reads it's been held; t: reads since the piece last fell
     while True:
         k = rd(); g = max(3, 48 - 5 * (lv - 1) if lv < 10 else 6 - (lv - 10) // 3)  # g: reads between steps down (it gets quicker every level)
@@ -96,24 +107,36 @@ def play(lv):  # one game; returns the score, or -1 if left from the pause menu
             for dx, dy in ((0, 0), (-1, 0), (1, 0), (-2, 0), (2, 0), (0, -1)):
                 if fits(B, (p[0], p[1] + 1, p[2] + dx, p[3] + dy)): q = (p[0], p[1] + 1, p[2] + dx, p[3] + dy); break
         elif k in DROP and new_key: q = drop_to(B, p); sc += 2 * (q[3] - p[3]); t = g
+        elif k in HOLD and new_key and ch:  # hold: put this piece aside (once per piece), and take the one held before
+            hd, t2 = p[0], hd; ch = 0
+            if t2 < 0: t2, nx = nx, bag(Q)
+            p = new(t2); show(B, p, D); pane(); show_screen(); continue
         if q != p and fits(B, q): p = q; show(B, p, D); show_screen()
         t += 1 + (k in SOFT) * g // 3  # drop faster: three times the speed, a point a row
         if t < g: sleep(0.008 * PACE); continue
         t, q = 0, (p[0], p[1], p[2], p[3] + 1)
         if fits(B, q): sc += k in SOFT; p = q; show(B, p, D); show_screen(); continue
         for x, y in cells(p):  # it can't go down: it settles
-            if y < 0: show_screen(); return sc  # settled above the top: game over
+            if y < 0: show_screen(); return over(B, sc, md, dg)  # settled above the top: game over
             B[y][x] = p[0] + 1
-        D.clear(); full = [y for y in range(NH) if all(B[y])]
+        D.clear(); full = [y for y in range(NH) if all(B[y])]; ch, np = 1, np + 1
         if full:
             for i in range(4):  # the full rows flash, then go
                 for y in full: rect(BX, BY + y * C, NW * C - 1, C - 1, (WHITE, ACCENT)[i % 2])
                 show_screen(); sleep(0.06)
             for y in full: B.pop(y); B.insert(0, [0] * NW)
-            ln += len(full); sc += PTS[len(full)] * lv; lv = max(lv, K[2] + ln // 10); well(B)
-        p, nx = new(nx), bag(Q); side("BLOCK FALL", nx, sc, ln, lv)
-        if not fits(B, p): show(B, p, D); show_screen(); return sc  # no room for the next piece: game over
+            dg -= len([y for y in full if y >= NH - dg]); ln += len(full); cb += 1; sc += (PTS[len(full)] + 50 * (cb - 1)) * lv; lv = max(lv, K[2] + ln // 10); well(B)  # a combo: 50 more per clear in a row
+            if md == 1 and dg <= 0 or md == 2 and ln >= 40: show_screen(); return win(sc + (5000 * lv if md == 1 else 0) if md == 1 else np - 1)
+        else: cb = 0
+        p, nx = new(nx), bag(Q); pane()
+        if not fits(B, p): show(B, p, D); show_screen(); return over(B, sc, md, dg)  # no room for the next piece: game over
         show(B, p, D); show_screen(); n = 0
+def over(B, sc, md, dg):  # game over: the well fills with grey from the bottom up; DIG and 40 ROWS lose (-1 - what's left)
+    for y in range(NH - 1, -1, -1): rect(BX, BY + y * C, NW * C - 1, C - 1, mix(DIM, WELL, 0.4)); y % 2 or show_screen(); sleep(0.012)
+    show_screen(); sleep(0.3); return sc if not md else -2
+def win(v):  # DIG or 40 ROWS done: the well flashes
+    for i in range(6): rect(BX, BY, NW * C - 1, NH * C - 1, (WHITE, ACCENT)[i % 2]); show_screen(); sleep(0.05)
+    return v
 def pause(again):  # returns True to leave the game; again: draws the game as it is (in a new theme)
     sel = 0
     while True:
@@ -121,28 +144,39 @@ def pause(again):  # returns True to leave the game; again: draws the game as it
         sel = menu(("RESUME", "THEME: " + TN, "MAIN MENU"), sel)
         if sel != 1: return sel == 2
         set_theme((th + 1) % len(THEMES)); again()
-def game():  # one game; True to play again
-    sc = play(K[2])
-    if sc < 0: return False
-    new = sc > K[0]; K[1] = sc
-    if new: K[0] = sc
-    hud(sc, K[0], "SCORE", "BEST"); status("NEW BEST!" if new else "GAME OVER", ACCENT, 0); status("Start level %d" % K[2], TEXT, 1)
+def game(R=None):  # one game; True to play again
+    md = BF[0] = R[0] if R else BF[0] % len(MODES); sc = play(K[2], md, R and R[1]); live()
+    if sc == -1: return False
+    if md == 0:
+        new = sc > K[0]; K[1] = sc
+        if new: K[0] = sc
+        hud(sc, K[0], "SCORE", "BEST"); status("NEW BEST!" if new else "GAME OVER", ACCENT, 0); status("Start level %d" % K[2], TEXT, 1)
+    else:  # DIG: best score when cleared; 40 ROWS: fewest pieces
+        b, done = md, sc >= 0; new = done and (not BF[b] or (sc > BF[b] if md == 1 else sc < BF[b]))
+        if new: BF[b] = sc
+        hud(sc if done else "-", BF[b] or "-", "SCORE" if md == 1 else "PIECES", "BEST"); status("NEW BEST!" if new else "CLEARED!" if done else "TOPPED OUT", ACCENT, 0); status(MODES[md] + ", level %d" % K[2], TEXT, 1)
     return menu(("PLAY AGAIN", "MAIN MENU"), 0) == 0
 def main():
     use(globals())  # (opened again from the home screen: the shared code works for this game again)
     sel = 0
     while True:
         hud(K[0], K[1], "BEST", "LAST")
+        R = kept()
+        if R:  # left with HOME: straight back into it
+            again = game(R)
+            while again: again = game()
+            continue
         sel = menu(("PLAY", "THEME: " + TN, "CONTROLS", "QUIT"), max(0, sel))
         if sel in (-1, 3): break
         if sel == 1: set_theme((th + 1) % len(THEMES))
         elif sel == 2: controls()
         else:
             n = 0
-            while True:  # pick LEVEL to change it; START to play
-                n = menu(("START", "LEVEL: %d" % K[2]), n)
+            while True:  # pick LEVEL or MODE to change it; START to play
+                n = menu(("START", "LEVEL: %d" % K[2], "MODE: " + MODES[BF[0] % len(MODES)]), n)
                 if n < 1: break
-                K[2] = K[2] % 9 + 1
+                if n == 1: K[2] = K[2] % 9 + 1
+                else: BF[0] = (BF[0] + 1) % len(MODES)
             if n == 0:
                 while game(): pass
 hud, stat, status, item, controls, side = keep(hud, 1), keep(stat, 0, lambda a: a[0]), keep(status, 0, lambda a: a[2]), keep(item, 0, lambda a: a[0]), keep(controls), keep(side)  # the draws the killswitch logs

@@ -6,7 +6,19 @@ A turn-based artillery duel for the **Casio fx-CG100** graphing calculator, with
 
 Two tanks face each other across random hills. Aim, set your power, read the wind, and fire. Explosions dig craters, so tanks can fall in and take extra damage. You can drive your tank to dodge, and the CPU drives too.
 
-Each tank starts with 100 health, and the game ends when one of them reaches 0. The wind (shown at the top) pushes your shells and sometimes changes between shots. Each turn you can drive up to 20 steps, and each tank has 3 heavy shells per game.
+Each tank starts with 100 health, and the game ends when one of them reaches 0. The wind (shown at the top) pushes your shells and sometimes changes between shots. Each turn you can drive up to 20 steps.
+
+### Weapons
+
+Press `1` to switch weapon before you fire. The message line shows the weapon picked, or how many special shots you have left (`3H 2T`).
+
+| Weapon | Shots per game | What it does |
+|---|---|---|
+| SHELL | Any number | A normal blast. |
+| HEAVY | 3 | A bigger blast that digs a deep crater and does more damage. |
+| TRIPLE | 2 | Three smaller shells at once, a little weaker, as set and a little stronger, so they land in a spread. Good when you're not sure of the range. |
+
+The CPU uses its heavy and triple shots too.
 
 ## Menus
 
@@ -37,7 +49,7 @@ When a game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | `^` `v` | Power up / down |
 | `4` `6` / `8` `2` | Aim / power in steps of 5 |
 | `\|<` `>\|` | Drive left / right (20 fuel per turn) |
-| `1` | Heavy shell on/off (3 per game) |
+| `1` | Next weapon: shell, heavy (3 per game), triple (2 per game) |
 | `OK` or `EXE` | Fire |
 | `DEL` | Pause menu (in the main menu: quit) |
 | `×` | Killswitch: the screen goes black at once and the game stops; press `×` again to carry on |
@@ -50,7 +62,7 @@ When a game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | `W` `S` | Power up / down |
 | `Shift` + `WASD` | Steps of 5 |
 | `Q` `E` | Drive left / right |
-| `1` | Heavy shell on/off |
+| `1` | Next weapon |
 | `Space` | Fire |
 | `Esc` or `Backspace` | Pause menu (in the main menu: quit) |
 | `X` | Killswitch: the screen goes black at once and the game stops; press `X` again to carry on |

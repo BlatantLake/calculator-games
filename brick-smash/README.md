@@ -10,7 +10,19 @@ While you play, the whole screen is the game. A thin bar along the top shows you
 
 At the start of each level, and after you lose a ball, the ball sits on the paddle. Launch it when you are ready.
 
-Where the ball lands on the paddle sets the angle it flies off at: the middle sends it straight up, and the ends send it off at a steep angle. Use this to aim at the bricks you want.
+Where the ball lands on the paddle sets the angle it flies off at: the middle sends it nearly straight up, and the ends send it off at a steep angle. Use this to aim at the bricks you want. (Each bounce adds a tiny random nudge, so the ball can't get stuck going straight up and down forever.)
+
+### Capsules
+
+Now and then a broken brick drops a capsule. Catch it with the paddle:
+
+| Capsule | What it does |
+|---|---|
+| `W` (orange) | A wider paddle for the rest of the level |
+| `S` (blue) | Slows the ball down |
+| `+` (red) | One more ball (up to 5) |
+
+Only one capsule falls at a time, and it's lost if you miss the ball.
 
 ### Points and levels
 
@@ -23,7 +35,7 @@ Where the ball lands on the paddle sets the angle it flies off at: the middle se
 | 5th | 20 |
 | Bottom | 10 |
 
-Clearing a level gives a bonus for each ball you still have, and one extra ball (up to 5). Each level has a new brick pattern, a slightly faster ball and a slightly narrower paddle. From level 3 on, the top rows have **pale bricks** that take two hits. The ball also speeds up a little with every brick it breaks.
+Clearing a level gives a bonus for each ball you still have, and one extra ball (up to 5). Each level has a new brick pattern (six of them, then they come round again), a slightly faster ball and a slightly narrower paddle. From level 3 on, the top rows have **pale bricks** that take two hits. The ball also speeds up a little with every brick it breaks.
 
 You start with 3 balls. Miss the ball with the paddle and you lose one. The game ends when you have none left.
 

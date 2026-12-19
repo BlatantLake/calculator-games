@@ -15,4 +15,4 @@ pcplot.start("Paddle Ball",  # PC key -> calculator key code used by the game
 pcplot.run(os.path.join(_here, "paddle.py"), "paddle",  # the PC's own key names and help on the controls screen
            KEYS=(("W S ^ v", "move paddle"), ("W S", "2P: left paddle"), ("I K", "2P: right paddle"),
                 ("ESC", "pause / quit")),
-           TIPS=("Where the ball hits the paddle", "sets the angle it flies off at."))
+           TIPS=("Where the ball hits sets its angle;", "a moving paddle adds spin."))

@@ -9,7 +9,7 @@ from gamekit import *  # gamekit.py: sleep, the font measures (FM, AW, TL), tw a
 FM = dict(FM)  # this game's own copy, as it adds its keycap sizes
 KEYS = (("< > 4 6", "move paddle"), ("OK EXE ^ 8", "launch ball"), ("OK EXE", "pick"),
         ("DEL", "pause / quit"))  # keys, what they do
-TIPS = ("Where the ball hits the paddle", "sets the angle it flies off at.")
+TIPS = ("Catch capsules: W wide paddle,", "S slower ball, + one more ball.")
 PACE = 0.13  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel
 TICK = 0.01  # the wait after each frame of play (times PACE): raise it to slow the game down, lower it to speed it up
 HELD = 0.0085  # a key read takes ~8.75 ms with no key down but ~0 with one: pad held reads (rd) to match
@@ -34,10 +34,10 @@ set_theme(0)
 score, br, SHOWN = [0, 0, 0, 0], [0] * (COLS * ROWS), [0, 0, 0, -1, -1]  # score: P1, best, last, P2; hits left in each brick; top bar
 SHB = [(i, j) for j in range(5) for i in range(5) if (i in (0, 4)) + (j in (0, 4)) < 2]  # the ball: 5x5, corners cut
 def layout(lv):  # the bricks for level lv: a different pattern each level, tougher top rows later on
-    k = lv % 4
+    k = lv % 6
     for r in range(ROWS):
         for c in range(COLS):
-            on = k == 0 or k == 1 and abs(2 * c - 11) <= 2 * r + 1 or k == 2 and (r + c // 2) % 2 == 0 or k == 3 and c % 3 != 1
+            on = k == 0 or k == 1 and abs(2 * c - 11) <= 2 * r + 1 or k == 2 and (r + c // 2) % 2 == 0 or k == 3 and c % 3 != 1 or k == 4 and (c + r) % 4 != 0 or k == 5 and (r in (0, 5) or c in (0, 11) or r in (2, 3) and 4 <= c <= 7)
             br[r * COLS + c] = on and (2 if r < (lv + 1) // 3 else 1)
 def scene(a, b, t, e):  # paint the field and bricks in columns a to b-1, rows t to e-1, just after clear_screen; white needs no painting
     for x, y, w, h, c in [(a, t, b - a, e - t, FIELD)] + [(i % COLS * 32 + 1, TOP + i // COLS * 10, BW, BH, (HARD if br[i] > 1 else ROWC)[i // COLS]) for i in range(COLS * ROWS) if br[i]]:
@@ -47,10 +47,20 @@ def hit(x, y):  # the brick the ball overlaps with its top left at x, y, or -1
         q, g = py - TOP, px % 32
         if 0 <= q < 10 * ROWS and q % 10 < BH and 0 < g < 31 and br[q // 10 * COLS + px // 32]: return q // 10 * COLS + px // 32
     return -1
-def smash(i, p):  # the ball hits brick i: it loses a hit, then goes, scoring for player p
+CAPS = "WS+"  # capsules: W a wider paddle, S a slower ball, + one more ball
+def smash(i, p, cap):  # the ball hits brick i: it loses a hit, then goes, scoring for player p; sometimes a capsule drops from it (cap: the falling one)
     br[i] -= 1; r = i // COLS
     rect(i % COLS * 32 + 1, TOP + r * 10, BW, BH, ROWC[r] if br[i] else FIELD)
-    if not br[i]: score[3 * p] += PTS[r]
+    if not br[i]:
+        score[3 * p] += PTS[r]
+        if not cap and random() < 0.16: cap[:] = [i % COLS * 32 + 10, TOP + r * 10, int(random() * 3), 0]  # x, y, kind, y drawn at (0: not yet)
+def capsule(cap, px, w):  # move the falling capsule down; returns its kind if the paddle catches it (then it's gone), else -1
+    x, y, c, o = cap; ny = y + 1.5; f = FM["small"]
+    if o: (scene if o < TOP + 10 * ROWS else lambda a, b, t, e: rect(a, t, b - a, e - t, FIELD, 1))(x, x + 12, o, o + 9)  # paint it out: bricks may be behind it
+    if o + 9 > PY: paddle(-1, px, w, PY)  # (it was over the paddle's row)
+    if ny + 9 >= PY and x + 12 > px and x < px + w: cap[:] = []; return c
+    if ny > PY + 5: cap[:] = []; return -1
+    rect(x, int(ny), 12, 9, (ACCENT, ROWC[4], BAD)[c], 1); draw_string(x + 3, int(ny) + (9 - f[2]) // 2 - f[1], CAPS[c], BG, "small"); cap[1], cap[3] = ny, int(ny); return -1
 def paddle(a, b, w, y0, sp=set_pixel):  # move the paddle at row y0 from left end a to b (a < 0: just draw it); only changed columns
     for x in (range(b, b + w) if a < 0 else range(min(a, b), max(a, b) + w)):
         if b <= x < b + w:
@@ -93,9 +103,11 @@ def message(lines):  # three lines in a box in the middle of the screen; waits f
     for i in range(3):  # the three lines' ink evenly spaced in the box
         z = (m, f, f)[i]; y += g; ctext(W // 2, y - z[1], lines[i], (ACCENT, TEXT, DIM)[i], "small" if i else "medium"); y += z[2]
     show_screen(); press(OK + BACK)
-def level(lv, lives, p):  # player p plays on at level lv (the bricks are already laid); lives: each player's balls (changed here)
+def level(lv, lives, p, L=None):  # player p plays on at level lv (the bricks are already laid); lives: each player's balls (changed here)
     w, s0 = max(28, 48 - 4 * lv), min(3.4, 2.2 + 0.2 * lv)  # paddle width, ball speed: pixels a frame   returns 1: cleared,
-    px, held, stuck, ob, spd, fx, fy, vx, vy = (W - w) // 2, 0, 1, 0, s0, 0.0, 0.0, 0.0, 0.0  # 0: missed and the turn or game is over, -1: quit
+    px, held, stuck, ob, spd, fx, fy, vx, vy, cap = (W - w) // 2, 0, 1, 0, s0, 0.0, 0.0, 0.0, 0.0, []  # 0: missed and the turn or game is over, -1: quit; cap: a falling capsule
+    if L: px, stuck, spd, fx, fy, vx, vy, cap, w = L; cap[3:] = [0] if cap else []
+    AT[0] = lambda: (px, stuck, spd, fx, fy, vx, vy, cap, w)
     again = keep(lambda: redraw(px, w, lv, lives, p), 1); again()  # (the killswitch draws it with the paddle where it is now)
     while True:
         k = rd()
@@ -105,6 +117,10 @@ def level(lv, lives, p):  # player p plays on at level lv (the bricks are alread
         held = held + 1 if k in LEFT + RIGHT else 0  # held a while: the paddle speeds up
         n = max(0, min(W - w, px + (5 if held < 6 else 9) * ((k in RIGHT) - (k in LEFT))))
         if n != px: paddle(px, n, w, PY); px = n
+        c = capsule(cap, px, w) if cap else -1
+        if c == 0 and w < 64: rect(px, PY, w, 5, FIELD, 1); w += 12; px = max(0, min(W - w, px - 6)); paddle(-1, px, w, PY)  # W: wider
+        elif c == 1: f = max(0.6, (spd - 0.7) / spd); spd, vx, vy = spd * f, vx * f, vy * f  # S: slower
+        elif c == 2: lives[p] = min(5, lives[p] + 1); bar(lv, lives, p)  # +: one more ball
         if stuck:  # the ball sits on the paddle until it's launched
             fx, fy = px + w // 2 - 2.0, PY - 5.0
             if k in GO: stuck = 0; a = random() * 0.8 - 0.4; vx, vy = spd * sin(a), -spd * cos(a)
@@ -114,17 +130,18 @@ def level(lv, lives, p):  # player p plays on at level lv (the bricks are alread
             elif nx > W - 5: nx, vx = 2 * (W - 5) - nx, -vx
             j = hit(int(nx), int(fy))
             if j < 0: fx = nx
-            else: vx = -vx; smash(j, p)
+            else: vx = -vx; smash(j, p, cap)
             ny = fy + vy
             if ny < STRIP: ny, vy = 2 * STRIP - ny, -vy
             i = hit(int(fx), int(ny)); bx = int(fx)
-            if i >= 0: vy = -vy; smash(i, p); spd = min(s0 + 1.2, spd + 0.02)
+            if i >= 0: vy = -vy; smash(i, p, cap); spd = min(s0 + 1.2, spd + 0.02)
             elif vy > 0 and fy + 4 < PY <= ny + 4:  # down to the paddle's top
                 if bx + 4 >= px and bx < px + w:  # off at an angle set by where it hit: up to 60 degrees from straight up
-                    a = max(-1.0, min(1.0, (bx + 2 - px - w / 2) / (w / 2 + 2))) * 1.05
+                    a = max(-1.0, min(1.0, (bx + 2 - px - w / 2) / (w / 2 + 2))) * 1.05 + random() * 0.12 - 0.06  # (a little nudge: no endless straight up and down)
                     fy, vx, vy = PY - 5.0, spd * sin(a), -spd * cos(a)
                 else:  # missed: with 2 players, the other one's turn if they have balls left
                     ball(ob, 0); ob, stuck = 0, 1; lives[p] -= 1; bar(lv, lives, p); show_screen(); sleep(0.6)
+                    if cap: cap[3] and scene(cap[0], cap[0] + 12, cap[3], cap[3] + 9); cap[:] = []  # a falling capsule goes with the ball
                     if not lives[p] or TWO and lives[1 - p]: return 0
                     continue
             else: fy = ny
@@ -132,7 +149,7 @@ def level(lv, lives, p):  # player p plays on at level lv (the bricks are alread
                 bar(lv, lives, p)
                 if not max(br):  # cleared: a bonus for each ball left, and one more ball
                     ball(ob, (int(fx), int(fy))); b = 50 * lives[p] * (lv + 1); score[3 * p] += b; lives[p] = min(5, lives[p] + 1)
-                    bar(lv, lives, p); message(("LEVEL %d CLEAR!" % (lv + 1), "+%d  (%s %d)" % (b, ("score", "P1", "P2")[p + TWO], score[3 * p]), "OK: next level"))
+                    bar(lv, lives, p); AT[0] = 0; message(("LEVEL %d CLEAR!" % (lv + 1), "+%d  (%s %d)" % (b, ("score", "P1", "P2")[p + TWO], score[3 * p]), "OK: next level"))
                     return 1
         n = (int(fx), int(fy))
         if n != ob: ball(ob, n); ob = n
@@ -144,16 +161,20 @@ def pause(lv):  # returns True to leave the game
         sel = menu(("RESUME", "THEME: " + TN, "MAIN MENU"), sel)
         if sel != 1: return sel == 2
         set_theme((th + 1) % len(THEMES))
-def game(two):  # one game; 2 players take turns, each on their own bricks, until both run out of balls; True to play again
+def game(two, R=None):  # one game (R: carry on one left with HOME); 2 players take turns, each on their own bricks, until both run out of balls; True to play again
     global TWO
-    TWO, p, lvs, lives = two, 0, [0, 0], [3, 3 * two]; score[0] = score[3] = 0; layout(0); walls = [br[:], br[:]]
+    TWO, p, lvs, lives = two, 0, [0, 0], [3, 3 * two]; score[0] = score[3] = 0; layout(0); walls, L = [br[:], br[:]], None
+    if R:
+        p, lvs, lives, walls, br[:], score[:], L = R[1:]
+        if not max(br): lvs[p] += 1; layout(lvs[p])  # (left on the LEVEL CLEAR message)
+    live(lambda: (TWO, p, lvs, lives, walls, br[:], score[:], AT[0] and AT[0]()))
     while True:
-        r = level(lvs[p], lives, p)
+        r = level(lvs[p], lives, p, L); L, AT[0] = None, 0
         if r < 0: return False
         if r: lvs[p] += 1; layout(lvs[p]); continue
         if not max(lives): break
-        message(("PLAYER %d'S TURN" % (2 - p), "P1 %d    P2 %d" % (score[0], score[3]), "OK: play"))  # (before the swap: the screen still shows this wall)
         walls[p] = br[:]; p = 1 - p; br[:] = walls[p]  # swap walls: the other player carries on where they left off
+        message(("PLAYER %d'S TURN" % (p + 1), "P1 %d    P2 %d" % (score[0], score[3]), "OK: play"))  # (the screen still shows the last wall)
     if two:
         d = score[0] - score[3]; hud(score[0], score[3], "P1", "P2")
         status("P1 WINS!" if d > 0 else "P2 WINS!" if d < 0 else "A DRAW!", ACCENT, 0); status("Levels: P1 %d, P2 %d" % (lvs[0] + 1, lvs[1] + 1), TEXT, 1)
@@ -161,18 +182,25 @@ def game(two):  # one game; 2 players take turns, each on their own bricks, unti
         score[1], score[2] = max(score[1], score[0]), score[0]
         hud(score[0], score[1], "SCORE", "BEST"); status("GAME OVER", ACCENT, 0); status("Reached level %d" % (lvs[0] + 1), TEXT, 1)
     return menu(("PLAY AGAIN", "MAIN MENU"), 0) == 0
-SAVE = ("score", "th")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
+AT = [0]  # the level being played: a function giving where the ball and paddle are
+SAVE = (("score", 1), "th")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
 def main():
     use(globals())  # (opened again from the home screen: the shared code works for this game again)
     sel = 0
     while True:
         layout(0); hud(score[1], score[2], "BEST", "LAST")
+        R = kept()
+        if R:  # left with HOME: straight back into it
+            n = R[0]; again = game(n, R); live()
+            while again: again = game(n); live()
+            continue
         sel = menu(("PLAY", "THEME: " + TN, "CONTROLS", "QUIT"), max(0, sel))
         if sel in (-1, 3): break
         if sel == 1: set_theme((th + 1) % len(THEMES))
         elif sel == 2: controls()
         else:
             keep(rect)(PX, ROW, PW, 22, BG); n = menu(("1 PLAYER", "2 PLAYERS", "BACK"), 0)  # (row 0 is left empty)
-            while 0 <= n < 2 and game(n): pass
+            while 0 <= n < 2 and game(n): live()
+            live()
 hud, ball, status, item, controls, message = keep(hud, 1), keep(ball, re=lambda o, n: ball(0, n)), keep(status, 0, lambda a: a[2]), keep(item, 0, lambda a: a[0]), keep(controls), keep(message)  # the draws the killswitch logs
 if not (hub and hub.go): main()  # (opened from the home screen, it calls main() itself)

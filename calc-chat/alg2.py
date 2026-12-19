@@ -1,5 +1,6 @@
 # CALC CHAT's extra maths (calculator and PC): put it next to alg.py, which asks more() first. Percentages, mod, factors,
-# roots in words, areas and volumes, 1e5, mixed numbers (3 1/2), two-letter difference of two squares, and Syntax ERROR.
+# roots in words, areas and volumes, 1e5, mixed numbers (3 1/2), two-letter difference of two squares, Syntax ERROR, and
+# derivatives and integrals of polynomials (calc_d).
 from math import sqrt, pi
 def isn(t): return t.replace(".", "", 1).lstrip("-").isdigit()
 def fr(t):  # "0.125" or "3/4" -> (top, bottom), exact
@@ -36,8 +37,36 @@ def shape(m, n):  # area of a circle with radius 5, volume of a cylinder radius 
     f = {"circle": pi * r * r, "square": v[0] ** 2, "rectangle": v[0] * v[1], "triangle": v[0] * v[1] / 2, "trapezium": (v[0] + v[1]) / 2 * v[2]}
     return "A = %s" % g(f[s]) if s in f else None
 def g(v): return str(int(v)) if v == int(v) and abs(v) < 1e15 else "%.10g" % v
+def calc_d(w):  # differentiate / integrate a polynomial: "derivative of x^3+2x", "integrate 3x^2 dx", "integrate x^2 from 0 to 3"
+    k = [i for i in range(len(w)) if w[i] in ("differentiate", "derivative", "integrate", "integral") or len(w[i]) == 4 and w[i][:3] == "d/d"]
+    if not k: return None
+    from alg import parse, show, padd, Q
+    i = k[0]; d, e, lim = w[i] not in ("integrate", "integral"), [], None
+    for t in w[i + 1:]:
+        if t in ("with", "wrt"): break
+        if t not in ("of", "the", "dx", "please", "for", "me"): e.append(t)
+    if "from" in e and "to" in e and e.index("to") == e.index("from") + 2 and isn(e[e.index("from") + 1]) and len(e) > e.index("to") + 1 and isn(e[e.index("to") + 1]):
+        j = e.index("from"); lim = (float(e[j + 1]), float(e[j + 3])); e = e[:j] + e[j + 4:]
+    try: p = parse(" ".join(e))
+    except Exception: return None
+    L = "".join([x[1] for x in p]); v = "x" if "x" in L or not L else L[0]
+    for j in range(len(w) - 1):  # with respect to y, wrt y, d/dy
+        if w[j] in ("to", "wrt") and w[j + 1].isalpha() and len(w[j + 1]) == 1 and j > i: v = w[j + 1]
+    if w[i][:3] == "d/d": v = w[i][3]
+    r = {}
+    for q in p:
+        sk, l, c = q[0], q[1], p[q]; n = l.count(v)
+        if d: r = padd(r, {(sk, l.replace(v, "", 1)): Q(c[0] * n, c[1])}) if n else r
+        else: j = len([x for x in l if x < v]); r = padd(r, {(sk, l[:j] + v + l[j:]): Q(c[0], c[1] * (n + 1))})
+    if d: return "d/d%s (%s) = %s" % (v, show(p), show(r))
+    if not lim: return "Integral of %s = %s + c" % (show(p), show(r))
+    if [1 for x in r if x[1].replace(v, "")]: return None
+    F = [sum([r[q][0] / r[q][1] * sqrt(q[0]) * a ** len(q[1]) for q in r]) for a in lim]
+    return "Integral of %s from %s to %s = %s" % (show(p), g(lim[0]), g(lim[1]), g(round(F[1] - F[0], 10)))
 def more(m, calc=None, num=None):  # a reply; or m rewritten (starting with a space) for alg.py to carry on with; or None
     w = m.replace("%", " % ").replace("?", " ").split(); n = [float(t) for t in w if isn(t)]
+    r = calc_d(w)
+    if r: return r
     s = m.strip()
     if s and not [c for c in s if c not in "0123456789.+-*/^() "] and [c for c in s if c.isdigit()]:
         if s.count("(") != s.count(")") or s[-1] in "+-*/^." or s[0] in "*/^": return "Syntax ERROR: check the brackets and signs."

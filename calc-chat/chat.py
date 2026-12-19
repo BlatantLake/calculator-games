@@ -291,10 +291,10 @@ def reply(m):
     if w[0] in QW: return "Good question! I'm a tiny offline helper, so I can't look everything up. I know maths, science, history and more: type help."
     S["n"] += 1; return ("Tell me more!", "I see. What else?", "Interesting" + nm + ". Go on.", "I didn't quite get that. Type help to see what I can do.")[S["n"] % 4]
 def main():  # (it may run again: a game of guess, riddle or quiz left with AC last time is over)
-    S["mode"], S["score"] = "", [0, 0]; IDLE[:] = [] if TK else [ready]; say("CALC CHAT\nHi! I'm a tiny offline helper. Type help to see what I can do, or bye to stop.")
+    if not S.get("away"): S["away"], S["mode"], S["score"] = 1, "", [0, 0]; IDLE[:] = [] if TK else [ready]; say("CALC CHAT\nHi! I'm a tiny offline helper. Type help to see what I can do, or bye to stop.")
     while True:
         try: r = reply(input("> "))
-        except (EOFError, KeyboardInterrupt): break
-        if r is None: say("Bye" + ((" " + cap(S["name"])) if S["name"] else "") + "! Come back any time."); break
+        except (EOFError, KeyboardInterrupt): S["away"] = 0; break
+        if r is None: S["away"] = 0; say("Bye" + ((" " + cap(S["name"])) if S["name"] else "") + "! Come back any time."); break
         say(r)
 if not (hub and hub.go): main()  # (opened from the home screen, it calls main() itself)

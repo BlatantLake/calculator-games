@@ -8,6 +8,8 @@ The snake keeps moving in the direction it faces. Steer it onto the red apples: 
 
 While you play, the whole screen is the board. A thin bar along the top shows your score, the speed, board and edge mode, and your best score.
 
+Every 5th apple brings a **gold apple** too, in the theme's highlight colour. It's worth 3 points, but it only stays for a while: if you don't get to it in time, it's gone.
+
 The snake gets a little faster every 5 apples. The game ends when you crash, or when the snake fills the whole board.
 
 You can press the next turn or two ahead and the snake makes them in order, so quick turns like a U-turn work. The snake can't turn straight back on itself.
@@ -26,7 +28,7 @@ Pick **PLAY** to set up a game. Pick a line to change it, then **START**:
   | 24x11 | 16 pixels |
   | 16x7 | 24 pixels (the smallest board) |
 
-- **EDGES**: **WALL** (the edges end the game) or **WRAP** (go off one edge and come back on the opposite one).
+- **EDGES**: **WALLS** (the edges end the game), **WRAP** (go off one edge and come back on the opposite one) or **ROCKS** (walls, plus grey rocks scattered over the board: don't hit them).
 
 Bigger squares take the calculator longer to draw, so on the smaller boards the snake waits a little less between moves to keep the same pace. It also reads the keys while it draws, so quick taps aren't missed.
 

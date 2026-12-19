@@ -1,4 +1,4 @@
-# BLOCK PACK (fx-CG100) arrows: move  |< >|: other piece  OK/EXE: place  DEL: pause (in menu: quit)  x: black screen
+# BLOCK PACK (fx-CG100) arrows: move  |< >|: other piece  OK/EXE: place  0 SHIFT: hint  DEL: pause (in menu: quit)  x: black screen
 try: from casioplot import *
 except ImportError: print("pack.py is for the calculator. On a PC run pack_pc.py instead."); raise SystemExit
 try: import homekey as hub  # homekey.py: the home screen (home.py) shares its font measures and pauses this game when HOME is pressed
@@ -13,9 +13,9 @@ try: set
 except NameError: set = lambda it: {x: 1 for x in it}  # a dict works for the in, len and loop uses here
 from gamekit import *  # gamekit.py: sleep, the font measures (FM, AW, TL), tw and rect, loaded once for every game and the home screen
 FM = dict(FM)  # this game's own copy, as it adds its keycap sizes
-KEYS = (("< > ^ v", "move piece"), ("4 6 8 2", "move piece"), ("|< >|", "other piece"),
-        ("OK EXE", "place it"), ("DEL", "pause / quit"))  # controls screen: keys, what they do
-TIPS = ("Fill a row or column", "to clear it for points!")
+KEYS = (("< > ^ v", "move piece"), ("|< >|", "other piece"), ("OK EXE", "place it"),
+        ("0 SHIFT", "hint"), ("DEL", "pause / quit"))  # controls screen: keys, what they do
+TIPS = ("Fill a row or column to clear it.", "Every 10 lines: one more hint.")
 PACE, REP = 0.13, (24, 5)  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel; REP: a held key's waits before it repeats
 # ===================== game (same as PC) =====================
 from gameui import *; use(globals())  # gameui.py: the themes, menus, controls screen, info boxes, key waits and killswitch every game shares
@@ -32,7 +32,7 @@ def set_theme(n):
     PAL = [(c, mix(c, (255, 255, 255), 0.4), mix(c, (0, 0, 0), 0.35)) for c in BLK]; SEL = (20, 20, 20) if sum(ACCENT) > 450 else (255, 255, 255)  # SEL: text on a picked item
 set_theme(0); drawn = [-1] * (N * N)
 MOVES = {23: (0, -1), 71: (0, -1), 25: (0, 1), 73: (0, 1), 14: (-1, 0), 62: (-1, 0), 34: (1, 0), 82: (1, 0)}
-SWAP, BACK, OK = {13: -1, 15: 1}, (64, 22), (95, 24)  # |< and >|, DEL and back keys, EXE and OK
+SWAP, BACK, OK, HINT = {13: -1, 15: 1}, (64, 22), (95, 24), (91, 31)  # |< and >|, DEL and back keys, EXE and OK, 0 and SHIFT
 # piece shapes: each base shape with all its turns and mirror images
 BASE = (((0, 0),), ((0, 0), (0, 1)), ((0, 0), (0, 1), (0, 2)), ((0, 0), (0, 1), (0, 2), (0, 3)),
         ((0, 0), (0, 1), (0, 2), (0, 3), (0, 4)), ((0, 0), (0, 1), (1, 0), (1, 1)),
@@ -122,9 +122,22 @@ def slots(hand, sel, fit):  # the 3 piece slots, redrawing only what changed (fi
         if o[0] and o[0] is not p: blocks(x, o[0], PANEL)  # take the placed piece away
         if p and (o[0] is not p or o[1] != c): blocks(x, p, c)
         SHOWN[k] = (p, c, on)
-def info(combo, lines, lit=False):  # combo on row 2, lines cleared on row 3 (lit: just cleared)
-    status("Combo x%d" % combo if combo else "No combo", ACCENT if combo else DIM, 2)
-    status("Lines cleared: %d" % lines, ACCENT if lit else DIM)
+def info(combo, lines, lit=False, gain=0, hints=0):  # combo (and the last move's points) on row 2, lines cleared and hints left on row 3 (lit: just cleared)
+    status(("Combo x%d" % combo if combo else "No combo") + ("   +%d" % gain if gain else ""), ACCENT if combo else DIM, 2)
+    status("Lines %d   Hints %d" % (lines, hints), ACCENT if lit else DIM)
+def best_spot(g, sh):  # where piece sh does most good: most lines cleared, then most sides touching blocks or edges; None if no room
+    h, w = size(sh); B, at = None, 0
+    for r in range(N - h + 1):
+        for c in range(N - w + 1):
+            if not fits(g, sh, r, c): continue
+            q = [(r + a) * N + c + d for a, d in sh]
+            for i in q: g[i] = 1  # placed for a moment (put back below): only its own rows and columns can fill
+            t = 100 * (len([y for y in {r + a: 0 for a, d in sh} if all(g[y * N:y * N + N])]) + len([x for x in {c + d: 0 for a, d in sh} if all(g[x::N])]))
+            for a, d in sh:
+                for y, x in ((r + a - 1, c + d), (r + a + 1, c + d), (r + a, c + d - 1), (r + a, c + d + 1)): t += not (0 <= y < N and 0 <= x < N) or g[y * N + x] > 0
+            for i in q: g[i] = 0
+            if B is None or t > B: B, at = t, (r, c)
+    return at if B is not None else None
 def view(g, p, r, c):  # board with the piece on it at row r, column c
     sh, b = p
     at, v, ok = [(r + a) * N + c + d for a, d in sh], g[:], fits(g, sh, r, c)
@@ -143,18 +156,27 @@ def pause(g, score, best):
         if sel != 1: return sel == 2
         set_theme((th + 1) % len(THEMES)); scene()
         hud(score, best); status("PAUSED", ACCENT, 0); show_board(g)
-def play(best):
-    g, hand, sel, r, c, score, combo, miss, lines = [0] * (N * N), deal(), 0, 4, 4, 0, 0, 0, 0
-    hud(0, best, SLOTS); fit = [1, 1, 1]  # which pieces in hand have room: all do on an empty board
-    slots(hand, sel, fit); info(0, 0)
+def play(best, R=None):  # R: carry on a game left with HOME
+    g, hand, sel, r, c, score, combo, miss, lines, hints, gain = [0] * (N * N), deal(), 0, 4, 4, 0, 0, 0, 0, 3, 0
+    fit = [1, 1, 1]  # which pieces in hand have room: all do on an empty board
+    if R: best, g, hand, sel, r, c, score, combo, miss, lines, hints, gain, fit = R
+    live(lambda: (best, g, hand, sel, r, c, score, combo, miss, lines, hints, gain, fit))
+    hud(score, best, SLOTS); slots(hand, sel, fit); info(combo, lines, 0, gain, hints)
     while True:
         sh, b = hand[sel]; h, w = size(sh)
         r, c = min(r, N - h), min(c, N - w)
         show_board(view(g, hand[sel], r, c)); show_screen()
-        k = press(tuple(MOVES) + tuple(SWAP) + OK + BACK, MOVES)
+        k = press(tuple(MOVES) + tuple(SWAP) + OK + BACK + HINT, MOVES)
         if k in BACK:
             if pause(g, score, best): return score, None
-            clear_panel(ROW, SLOTS); slots(hand, sel, fit); info(combo, lines)
+            clear_panel(ROW, SLOTS); slots(hand, sel, fit); info(combo, lines, 0, gain, hints)
+        elif k in HINT:  # a hint: the piece jumps to its best spot (if it has room anywhere, else the next piece's)
+            if hints:
+                for j in range(3):
+                    if hand[sel] and fit[sel]: break
+                    sel = (sel + 1) % 3
+                q = best_spot(g, hand[sel][0]) if hand[sel] else None
+                if q: r, c, hints = q[0], q[1], hints - 1; slots(hand, sel, fit); info(combo, lines, 0, gain, hints)
         elif k in SWAP:
             sel = (sel + SWAP[k]) % 3
             while not hand[sel]: sel = (sel + SWAP[k]) % 3
@@ -172,33 +194,39 @@ def play(best):
                 for i in gone: g[i] = 0
                 if not any(g): gain += 300
             else: miss, combo = miss + 1, (0 if miss >= 2 else combo)  # 3 misses in a row end the combo
+            if n and lines // 10 > (lines - n) // 10: hints += 1  # every 10 lines: another hint
             score, best = score + gain, max(best, score + gain)
             stat(0, "SCORE", score); stat(1, "BEST", best)
-            info(combo, lines, n > 0)
+            info(combo, lines, n > 0, gain, hints)
             hand[sel] = None; hand = hand if any(hand) else deal()
             while not hand[sel]: sel = (sel + 1) % 3
             fit = [p and room(g, p[0]) for p in hand]
             slots(hand, sel, fit)
             if not any(fit):
                 show_board(g); clear_panel(ROW, ROWS)
-                status("No room left!", ACCENT, 0); status("%d line%s cleared" % (lines, "" if lines == 1 else "s"), TEXT, 1)
+                live(); status("NEW BEST!" if score >= best and score > K[0] else "No room left!", ACCENT, 0); status("%d line%s cleared" % (lines, "" if lines == 1 else "s"), TEXT, 1)
                 return score, menu(("PLAY AGAIN", "MAIN MENU"), 0) == 0
 DEMO = [int(x) for x in "110000022100033022004033000044450000000555066700000066770110000722220030000000333"]
 def controls(): clear_panel(34, [(PX, 34, PW, BOT - 34)]); keycaps()  # the panel cleared, then the shared controls screen
-K = [0, 0]; SAVE = ("K", "th")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
+K = [0, 0]; SAVE = (("K", 0), "th")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
 def main():  # K: best and last score, kept for the next time main() runs (from the home screen)
     use(globals())  # (opened again from the home screen: the shared code works for this game again)
     scene(); (best, last), sel = K, 0
     while True:
         show_board(DEMO)
         hud(best, last, ROWS, "BEST", "LAST")
+        R = kept()
+        if R:  # left with HOME: straight back into it
+            last, again = play(R[0], R); live(); best = max(R[0], last); K[:] = [best, last]
+            while again: last, again = play(best); best = max(best, last); K[:] = [best, last]
+            continue
         sel = menu(("PLAY", "THEME: " + TN, "CONTROLS", "QUIT"), max(0, sel))
         if sel in (-1, 3): K[:] = [best, last]; break
         if sel == 1: set_theme((th + 1) % len(THEMES)); scene()
         elif sel == 2: controls()
         else:
             again = True
-            while again: last, again = play(best); best = max(best, last); K[:] = [best, last]
+            while again: last, again = play(best); live(); best = max(best, last); K[:] = [best, last]
 hud, stat, status, item = keep(hud, 1, re=lambda *a: show_board([drawn[:], scene()][0]) or hud(*a)), keep(stat, 0, lambda a: a[0]), keep(status, 0, lambda a: (a + (3,))[2]), keep(item, 0, lambda a: a[0])
 slots, clear_panel, controls = keep(slots), keep(clear_panel, 0, lambda a: a[0]), keep(controls)  # the draws the killswitch logs (hud: the board first, as it shows now)
 if not (hub and hub.go): main()  # (opened from the home screen, it calls main() itself)

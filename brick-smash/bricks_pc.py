@@ -16,4 +16,4 @@ pcplot.start("Brick Smash",  # PC key -> calculator key code used by the game
 pcplot.run(os.path.join(_here, "bricks.py"), "bricks",  # the PC's own key names and help on the controls screen
            KEYS=(("A D < >", "move paddle"), ("SPACE W ^", "launch ball"), ("SPACE", "pick"),
                 ("ESC", "pause / quit")),
-           TIPS=("Where the ball hits the paddle", "sets the angle it flies off at."))
+           TIPS=("Catch capsules: W wide paddle,", "S slower ball, + one more ball."))

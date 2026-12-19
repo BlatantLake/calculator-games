@@ -2,6 +2,7 @@
 # Run:  python3 pack_pc.py
 # ARROWS or WASD: move the piece
 # Q / E or TAB: pick another piece
+# Z: hint (the piece jumps to its best spot; 3 a game, one more every 10 lines)
 # SPACE or ENTER: place the piece, choose in menus
 # ESC or BACKSPACE: pause menu (themes, quit game), in the main menu: quit
 # X: killswitch: the screen goes black at once, until you press X again
@@ -19,9 +20,10 @@ pcplot.start("Block Pack",  # PC key -> calculator key code used by the game
               "A": 23, "D": 25, "W": 14, "S": 34,
               "q": 13, "e": 15, "Q": 13, "E": 15, "Tab": 15,
               "space": 95, "Return": 95, "KP_Enter": 95,
+              "z": 91, "Z": 91, "0": 91,                      # hint
               "Escape": 64, "BackSpace": 64}, release=30)
 pcplot.run(os.path.join(_here, "pack.py"), "pack",  # the PC's own key names and help on the controls screen
-           KEYS=(("ARROWS", "move piece"), ("W A S D", "move piece"), ("Q E TAB", "other piece"),
-                ("SPACE", "place it"), ("ESC", "pause / quit")),
-           TIPS=("Fill a row or column", "to clear it for points!"),
+           KEYS=(("ARROWS WASD", "move piece"), ("Q E TAB", "other piece"), ("SPACE", "place it"),
+                ("Z", "hint"), ("ESC", "pause / quit")),
+           TIPS=("Fill a row or column to clear it.", "Every 10 lines: one more hint."),
            REP=(6, 1))

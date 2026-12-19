@@ -8,11 +8,11 @@ You start on the grass at the bottom of the screen. Hop up, down, left and right
 
 - **Roads:** cars and trucks drive along each lane. Get hit and you lose a life.
 - **Rivers:** you can't swim. Hop onto the floating logs and ride them; falling in the water, or riding a log off the edge of the screen, costs a life.
-- **Grass:** safe to stand on. Trees block your way.
+- **Grass:** safe to stand on. Trees block your way. Some patches of grass have a **coin**: hop onto it for 5 points.
 
 Each new row you reach on a screen scores a point, and reaching the top scores 5 more. Then a new screen of roads and rivers appears and you carry on from the bottom. Every screen is a new level: the traffic and logs get quicker, and there are more lanes in a row before the next patch of grass.
 
-You have 3 lives. Losing one sends you back to the bottom of the screen you're on. The bar at the top shows your score, level, lives and best score.
+You have 3 lives, and every third screen you reach gives you one more (up to 5). Losing one sends you back to the bottom of the screen you're on. The bar at the top shows your score, level, lives and best score.
 
 ## Menus
 
@@ -20,7 +20,7 @@ The main menu shows your best and last scores. Pick **PLAY** to start. Pick **TH
 
 The **pause menu** has **RESUME**, **THEME** (the game redraws in the new colours) and **MAIN MENU**. When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 
-Your best score, last score and theme go into the [home screen's save code](../home/README.md#keeping-scores-after-leaving-the-python-app).
+Your best score and theme go into the [home screen's save code](../home/README.md#keeping-scores-after-leaving-the-python-app).
 
 ## Files
 

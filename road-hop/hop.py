@@ -7,7 +7,7 @@ from random import randint, random
 from gamekit import *  # gamekit.py: sleep, the font measures (FM, AW, TL), tw and rect, loaded once for every game and the home screen
 FM = dict(FM)  # this game's own copy, as it adds its keycap sizes
 KEYS = (("^ v < >", "hop"), ("8 2 4 6", "hop"), ("DEL", "pause / quit"))  # keys, what they do
-TIPS = ("Cross the roads and rivers.", "Ride the logs, dodge the cars.")
+TIPS = ("Ride the logs, dodge the cars.", "Coins: +5. Every 3rd screen: a life.")
 PACE = 0.13  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel
 HELD = 0.0085  # a key read takes ~8.75 ms with no key down but ~0 with one: pad held reads (rd) to match
 # ===================== game (same as PC) =====================
@@ -26,11 +26,11 @@ def set_theme(n):
     th = n; TN, c = colours(n); BG, PANEL, TEXT, DIM, ACCENT, BAD, GRASS, TREE, ROAD, LINE, WATER, TIMBER = c[:12]; CARS, HERO = c[12:15], c[15]
     SEL = (20, 20, 20) if sum(ACCENT) > 450 else WHITE  # text on a picked item
 set_theme(0)
-K, SHOWN = [0, 0], [0, 0, 0]  # best and last score (kept between games, and in save codes); what the top bar shows
-SAVE = ("K", "th")  # what the home screen's save code keeps
+K, SHOWN = [0, 0], [0, 0, 0]  # best and last score (kept between games; save codes keep the best); what the top bar shows
+SAVE = (("K", 0), "th")  # what the home screen's save code keeps
 def ly(r): return TOP + r * LH  # lane r's top (0: the top lane, NR - 1: the bottom one)
 def lanes(lv):  # a new screen of lanes for level lv: [kind (0 grass, 1 road, 2 river), steps it waits between moves, step (+ right, - left), things [x, width, colour]]
-    L, r, d = [[0, 0, 0, []] for i in range(NR)], NR - 2, 1  # the top and bottom lanes are grass, without trees
+    L, r, d = [[0, 0, 0, [], -1] for i in range(NR)], NR - 2, 1  # the top and bottom lanes are grass, without trees; the last item: a coin's x on grass (-1: none)
     while r > 0:
         k = randint(1, 2) if L[r + 1][0] == 0 or random() < 0.4 else 0  # after grass: road or river; after those, mostly a rest on the grass
         for i in range(min(r, randint(1, (2, min(4, 2 + lv // 2), min(3, 1 + lv // 2))[k]))):  # how many lanes of it: more as the levels go up
@@ -39,13 +39,15 @@ def lanes(lv):  # a new screen of lanes for level lv: [kind (0 grass, 1 road, 2 
             else:
                 n = randint(2, 3) + (k == 1 and lv > 2); g = (W + M) // n  # n things spread evenly round the loop
                 for j in range(n): w = (randint(2, 4) * 8 if randint(0, 3) else 48) if k == 1 else randint(6, 8) * 8; T.append([j * g + randint(0, max(0, g - w - 40)) - M // 2, w, CARS[randint(0, 2)] if k == 1 else TIMBER])
-            L[r] = [k, p, 2 * d, T]; r -= 1
+            c = [x * CW for x in range(W // CW) if not [1 for o in T if o[0] <= x * CW + 8 < o[0] + o[1]]] if k == 0 and random() < 0.6 else []  # a coin, not under a tree
+            L[r] = [k, p, 2 * d, T, c[randint(0, len(c) - 1)] if c else -1]; r -= 1
             if r < 1: break
     return L
 def paint(L, r, a, b):  # columns a to b-1 of lane r: the ground, then whatever is on it there
     a, b = max(0, a), min(W, b)
     if a >= b: return
-    k, p, v, T = L[r]; y = ly(r); rect(a, y, b - a, LH, (GRASS, ROAD, WATER)[k])
+    k, p, v, T, cx = L[r]; y = ly(r); rect(a, y, b - a, LH, (GRASS, ROAD, WATER)[k])
+    if a < cx + CW and cx < b and cx >= 0: rect(cx + 5, y + 4, 6, 7, ACCENT); rect(cx + 4, y + 5, 8, 5, ACCENT); rect(cx + 7, y + 5, 2, 5, mix(ACCENT, WHITE, 0.5))  # a coin
     if k == 1 and L[r - 1][0] == 1:  # a dashed line between two road lanes
         for x in range(a - a % 16, b, 16): rect(max(a, x), y, min(b, x + 8) - max(a, x), 1, LINE)
     for x, w, c in T:
@@ -59,7 +61,7 @@ def hero(x, r, c=None):  # the hopper at x in lane r: a round body, two eyes and
     y = ly(r); c = c or HERO; rect(x + 3, y + 3, 10, 9, c); rect(x + 4, y + 2, 8, 11, c)
     rect(x + 5, y + 4, 2, 2, INK); rect(x + 9, y + 4, 2, 2, INK); rect(x + 7, y + 7, 2, 2, ACCENT)
 def move(L, r, hx, hr):  # lane r moves one step: each thing paints its front edge and wipes its back one; the hopper rides a log
-    k, p, v, T = L[r]; y, bg, t, h = ly(r), (ROAD, WATER)[k - 1], 3 - (k == 2), LH - 6 + 2 * (k == 2)
+    k, p, v, T = L[r][:4]; y, bg, t, h = ly(r), (ROAD, WATER)[k - 1], 3 - (k == 2), LH - 6 + 2 * (k == 2)
     for o in T:
         x, w = o[0], o[1]
         if v > 0: rect(x, y + t, v, h, bg); rect(x + w, y + t, v, h, o[2])
@@ -71,7 +73,7 @@ def move(L, r, hx, hr):  # lane r moves one step: each thing paints its front ed
     elif hr == r: hero(hx, r)  # (a car went over it: hit() ends it)
     return hx
 def hit(L, x, r):  # is the hopper at x in lane r caught: by a car, in the water or carried off the screen?
-    k, p, v, T = L[r]
+    k, p, v, T = L[r][:4]
     if k == 1: return [1 for o in T if o[0] < x + 13 and x + 3 < o[0] + o[1]]
     return k == 2 and (x < -4 or x > W - 12 or not [1 for o in T if o[0] <= x + 8 < o[0] + o[1]])
 def bar(sc, lives, lv):  # the top bar: score, level and lives in the middle, best; only what changed
@@ -87,8 +89,10 @@ def hud(a, b, la, lb):  # a little road and river in a window, the title and two
     for x, y, w, c in ((20, 50, 34, CARS[0]), (110, 50, 24, CARS[1]), (60, 76, 48, CARS[2]), (150, 76, 30, CARS[0])): rect(x, y, w, 15, c)
     for x, y, w in ((8, 116, 64), (110, 116, 56), (40, 140, 72), (140, 140, 40)): rect(x, y, w, 16, TIMBER)
     rect(30, 18, 12, 14, TREE); rect(140, 22, 12, 14, TREE); hero(86, 6); frame("ROAD HOP", a, b, la, lb)
-def play():  # one game; returns the score, or -1 if left from the pause menu
+def play(R=None):  # one game (R: carry on a round left with HOME); returns the score, or -1 if left from the pause menu
     lv, sc, lives = 1, 0, 3; L = lanes(lv); hx, hr, far, tk = W // 2, NR - 1, NR - 1, [0] * NR  # far: the furthest lane reached on this screen; tk: each lane's ticks
+    if R: lv, sc, lives, L, hx, hr, far, tk = R
+    live(lambda: (lv, sc, lives, L, hx, hr, far, tk))
     def draw(): clear_screen(); scene(L); hero(hx, hr); rect(0, 0, W, TOP, PANEL); SHOWN[:] = [0, 0, 0]; bar(sc, lives, lv)
     again = keep(draw, 1); again(); show_screen(); last = getkey()
     while True:
@@ -100,10 +104,12 @@ def play():  # one game; returns the score, or -1 if left from the pause menu
             d = DIRS[k]; r2, x2 = hr + d[1], hx + d[0] * CW
             if L[r2 % NR][0] != 2: x2 = (x2 + CW // 2) // CW * CW  # on land, back in line with the columns
             if 0 <= r2 < NR and 0 <= x2 <= W - CW and not (L[r2][0] == 0 and [1 for o in L[r2][3] if o[0] <= x2 + 8 < o[0] + o[1]]):  # (not into a tree)
-                paint(L, hr, hx, hx + CW); hx, hr = x2, r2; hero(hx, hr)
+                paint(L, hr, hx, hx + CW); hx, hr = x2, r2
+                if L[hr][4] == hx: L[hr][4] = -1; sc += 5; paint(L, hr, hx, hx + CW); bar(sc, lives, lv)  # a coin picked up
+                hero(hx, hr)
                 if hr < far: far = hr; sc += 1; bar(sc, lives, lv)
                 if hr == 0:  # across: the next screen, a little quicker
-                    show_screen(); sleep(0.3); lv += 1; sc += 5; L = lanes(lv); hx, hr, far = (hx + CW // 2) // CW * CW, NR - 1, NR - 1; again()
+                    show_screen(); sleep(0.3); lv += 1; sc += 5; lives = min(5, lives + (lv % 3 == 1)); L = lanes(lv); hx, hr, far = (hx + CW // 2) // CW * CW, NR - 1, NR - 1; again()  # every 3rd screen: a life
             show_screen()
         moved = 0
         for r in range(1, NR - 1):
@@ -125,8 +131,8 @@ def pause(again):  # returns True to leave the game; again: draws the game as it
         sel = menu(("RESUME", "THEME: " + TN, "MAIN MENU"), sel)
         if sel != 1: return sel == 2
         set_theme((th + 1) % len(THEMES)); again()
-def game():  # one game; True to play again
-    sc = play()
+def game(R=None):  # one game; True to play again
+    sc = play(R); live()
     if sc < 0: return False
     new = sc > K[0]; K[1] = sc
     if new: K[0] = sc
@@ -137,6 +143,11 @@ def main():
     sel = 0
     while True:
         hud(K[0], K[1], "BEST", "LAST")
+        R = kept()
+        if R:  # left with HOME: straight back into it
+            again = game(R)
+            while again: again = game()
+            continue
         sel = menu(("PLAY", "THEME: " + TN, "CONTROLS", "QUIT"), max(0, sel))
         if sel in (-1, 3): break
         if sel == 1: set_theme((th + 1) % len(THEMES))

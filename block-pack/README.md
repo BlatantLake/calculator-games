@@ -16,6 +16,11 @@ The game ends when none of your pieces fit anywhere on the board, and shows how 
 - Clearing lines: 1 line is worth 10, 2 lines at once 30, 3 lines 60, 4 lines 100, and so on.
 - **Combo**: each placement in a row that clears a line raises the combo, and the line points are multiplied by it. The combo lasts until you place 3 pieces in a row without clearing anything. The box under your pieces shows the combo, and the box below that shows how many lines you have cleared.
 - Clearing the whole board gives a bonus of 300.
+- The box under your pieces also shows the points your last move scored (for example `+40`).
+
+### Hints
+
+Press `0` or `SHIFT` (`Z` on PC) for a hint: the piece jumps to the best spot for it, the one that clears the most lines and fits most snugly against the blocks and edges. Press `OK` to place it there, or move it somewhere else. If the picked piece fits nowhere, the hint uses one that does. You get 3 hints a game and one more for every 10 lines cleared; the bottom box shows how many you have left.
 
 ## Menus
 
@@ -44,6 +49,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | `4` `6` `8` `2` | Move the piece (left, right, up, down, hold to keep moving) |
 | `\|<` `>\|` | Pick the previous / next piece |
 | `OK` or `EXE` | Place the piece, choose in menus |
+| `0` or `SHIFT` | Hint: move the piece to its best spot |
 | `DEL` | Pause menu (in the main menu: quit) |
 | `×` | Killswitch: the screen goes black at once and the game stops; press `×` again to carry on |
 
@@ -54,6 +60,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | Arrow keys or `W` `A` `S` `D` | Move the piece (hold to keep moving) |
 | `Q` / `E` (or `Tab`) | Pick the previous / next piece |
 | `Space` or `Enter` | Place the piece, choose in menus |
+| `Z` | Hint: move the piece to its best spot |
 | `Esc` or `Backspace` | Pause menu (in the main menu: quit) |
 | `X` | Killswitch: the screen goes black at once and the game stops; press `X` again to carry on |
 

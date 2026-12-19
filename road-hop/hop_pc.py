@@ -21,4 +21,4 @@ pcplot.start("Road Hop",  # PC key -> calculator key code used by the game
               "Escape": 64, "BackSpace": 64})             # pause / quit
 pcplot.run(os.path.join(_here, "hop.py"), "hop",  # the PC's own key names and help on the controls screen
            KEYS=(("W A S D", "hop"), ("ARROWS", "hop"), ("ESC", "pause / quit")),
-           TIPS=("Cross the roads and rivers.", "Ride the logs, dodge the cars."))
+           TIPS=("Ride the logs, dodge the cars.", "Coins: +5. Every 3rd screen: a life."))

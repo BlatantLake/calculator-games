@@ -12,6 +12,9 @@ While you fly, the whole screen is the moon, with two speed readouts at the top:
 
 - **Top left (X):** how fast you are moving sideways, with `<` or `>` for the direction first (for example `X > 1.2`).
 - **Top right (Y):** how fast you are moving up or down, with `^` or `v` for the direction first.
+- **Top middle:** a fuel gauge, which turns red when fuel runs low.
+
+A readout turns **red** while that speed is too fast to land, so you know when to slow down.
 
 The zoomed-in view is drawn as cheaply as possible, so it plays at about the same speed as the far view: the readouts only repaint the digits that changed, the lander is only redrawn when it moves a whole pixel (just the flame flickers otherwise), and the moon's dust dots sit in a thin band under the surface, with plain rock below, so moving the view repaints far fewer pixels.
 
@@ -34,7 +37,7 @@ A landing scores the pad's multiplier × (50 + a bonus for the fuel you have lef
 
 ### Fuel and levels
 
-You start with a full tank, and the engine burns fuel while it fires. When fuel runs low, the lander turns **red**; when it runs out, the engine stops. Press `DEL` (calculator) or `Esc` (PC) to see how much fuel is left on the pause screen.
+You start with a full tank, and the engine burns fuel while it fires. When fuel runs low, the lander turns **red**; when it runs out, the engine stops. The gauge at the top shows how much is left (the pause screen shows it as a percentage).
 
 After each landing you get some fuel back and fly to a new moonscape, where gravity is a little stronger. The game ends at your first crash. Your score for the game is the total of all your landings.
 

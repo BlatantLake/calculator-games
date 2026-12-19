@@ -1,4 +1,4 @@
-# MINE FINDER (fx-CG100) arrows: move  OK/EXE: open  |< 5 >|: flag  DEL: pause (in menu: quit)  x: black screen
+# MINE FINDER (fx-CG100) arrows: move  OK/EXE: open  |< 5 >|: flag  0 SHIFT: hint  DEL: pause (in menu: quit)  x: black screen
 try: from casioplot import *
 except ImportError: print("mines.py is for the calculator. On a PC run mines_pc.py instead."); raise SystemExit
 try: import homekey as hub  # homekey.py: the home screen (home.py) shares its font measures and pauses this game when HOME is pressed
@@ -6,8 +6,8 @@ except ImportError: hub = None
 from random import randint
 from gamekit import *  # gamekit.py: sleep, the font measures (FM, AW, TL), tw and rect, loaded once for every game and the home screen
 FM = dict(FM)  # this game's own copy, as it adds its keycap sizes
-KEYS = (("< > ^ v", "move cursor"), ("4 6 8 2", "move cursor"), ("OK EXE", "open cell"),
-        ("|< 5 >|", "flag mine"), ("DEL", "pause / quit"))  # controls screen: keys, what they do
+KEYS = (("< > ^ v", "move cursor"), ("OK EXE", "open cell"), ("|< 5 >|", "flag mine"),
+        ("0 SHIFT", "hint (3 a game)"), ("DEL", "pause / quit"))  # controls screen: keys, what they do
 TIPS = ("A number counts the mines", "in the 8 cells around it.")
 PACE, REP = 0.13, (24, 5)  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel; REP: a held key's waits before it repeats
 # ===================== game (same as PC) =====================
@@ -29,7 +29,7 @@ def set_theme(n):
 set_theme(0)
 MOVES = {23: (0, -1), 71: (0, -1), 25: (0, 1), 73: (0, 1), 14: (-1, 0), 62: (-1, 0), 34: (1, 0), 82: (1, 0)}
 FLAG = (13, 15, 72)  # |<, >| and 5
-BACK, OK = (64, 22), (95, 24)  # DEL and back keys, EXE and OK
+BACK, OK, HINT = (64, 22), (95, 24), (91, 31)  # DEL and back keys, EXE and OK, 0 and SHIFT
 def nbrs(i, n):  # the cells around cell i on an n x n board
     r, c = divmod(i, n)
     return [a * n + b for a in (r - 1, r, r + 1) for b in (c - 1, c, c + 1) if 0 <= a < n and 0 <= b < n and (a, b) != (r, c)]
@@ -116,6 +116,19 @@ def lay(n, safe):  # n mines, none on or next to the first cell opened
     MN = [0] * (N * N)
     for i in free[:n]: MN[i] = 1
     CNT = [sum([MN[j] for j in NB[i]]) for i in range(N * N)]
+def sure():  # a covered cell the open numbers prove is safe (flags aren't trusted), or -1
+    mine = {}
+    for p in (0, 1, 2):  # a number with as many covered cells around it as it says: all mines (twice more: that shows more)
+        for i in range(N * N):
+            if ST[i] == 1 and CNT[i]:
+                cv = [j for j in NB[i] if ST[j] != 1]
+                if len(cv) == CNT[i]:
+                    for j in cv: mine[j] = 1
+    for i in range(N * N):  # a number with all its mines known: the rest around it are safe
+        if ST[i] == 1 and CNT[i]:
+            cv = [j for j in NB[i] if ST[j] != 1]; km = [j for j in cv if j in mine]
+            if len(km) == CNT[i] and len(cv) > len(km): return [j for j in cv if j not in mine][0]
+    return -1
 def info(n, rec, msg):  # the 4 rows under the stats during a game
     nm, s, m = LV[n][:3]
     status("%s  %dx%d  %d mines" % (nm, s, s, m), DIM, 0)
@@ -129,21 +142,30 @@ def pause(v, a, b):
         if sel != 1: return sel == 2
         set_theme((th + 1) % len(THEMES)); scene()
         hud(a, b); status("PAUSED", ACCENT, 0); show_board(v)
-def play(n, rec):  # one game of level n; True to play again
+def play(n, rec, R=None):  # one game of level n (R: carry on one left with HOME); True to play again
     global ST, MN, CNT
     geo(n); T, M = N * N, LV[n][2]
-    ST, MN, CNT, cur, first = [0] * T, [0] * T, [0] * T, N // 2 * N + N // 2, True
+    ST, MN, CNT, cur, first, hints = [0] * T, [0] * T, [0] * T, N // 2 * N + N // 2, True, 3
     hud(M, T - M); msg = "Open any cell to start"
+    if R: ST, MN, CNT, cur, first, hints, msg = R
+    live(lambda: (n, (ST, MN, CNT, cur, first, hints, msg)))
     while True:
         flags, opened = ST.count(2), ST.count(1)
         stat(0, "MINES", M - flags); stat(1, "SAFE LEFT", T - M - opened); info(n, rec, msg)
         show_board(view(cur, 0)); show_screen()
-        k, boom = press(tuple(MOVES) + FLAG + OK + BACK, MOVES), False
+        k, boom = press(tuple(MOVES) + FLAG + OK + BACK + HINT, MOVES), False
         if k in BACK:
             if pause(view(cur, 0), M - flags, T - M - opened): return False
             clear_panel(ROW, ROWS)
         elif k in MOVES:
             r, c = divmod(cur, N); cur = (r + MOVES[k][0]) % N * N + (c + MOVES[k][1]) % N  # off one edge: on at the other
+        elif k in HINT and not first:  # a hint: the cursor jumps to a cell that's safe to open (one the numbers prove, if there is one)
+            if not hints: msg = "No hints left"
+            else:
+                j = sure(); hints -= 1
+                if j < 0: L = [i for i in range(T) if not ST[i] and not MN[i]]; j = L[randint(0, len(L) - 1)] if L else cur
+                cur, msg = j, ("Safe: the numbers show it" if sure() == j else "Lucky hint: it's safe") + " (%d)" % hints
+            stat(0, "MINES", M - flags); info(n, rec, msg); continue
         elif k in FLAG:
             if ST[cur] != 1: ST[cur] = 2 - ST[cur]
         elif ST[cur] == 0:
@@ -161,7 +183,7 @@ def play(n, rec):  # one game of level n; True to play again
                 for i in range(T): ST[i] = 2 if MN[i] else 1  # flag every mine
             stat(0, "MINES", 0 if not boom else M - ST.count(2)); stat(1, "SAFE LEFT", T - M - opened)
             show_board(view(-1, 1)); clear_panel(ROW, ROWS)
-            status("BOOM! You hit a mine" if boom else "CLEARED! Well done", BAD if boom else ACCENT, 0)
+            live(); status("BOOM! You hit a mine" if boom else "CLEARED! Well done", BAD if boom else ACCENT, 0)
             status("Wins: %d of %d" % tuple(rec[n][:2]), TEXT, 1)
             return menu(("PLAY AGAIN", "MAIN MENU"), 0) == 0
 def controls(): clear_panel(34, [(PX, 34, PW, BOT - 34)]); keycaps()  # the panel cleared, then the shared controls screen
@@ -176,6 +198,11 @@ def main(rec=REC):  # rec, each level: wins, games played, win streak, best stre
     while True:
         show_board(DEMO)
         hud(sum([r[0] for r in rec]), sum([r[1] for r in rec]), "WINS", "PLAYED")
+        R = kept()
+        if R:  # left with HOME: straight back into it
+            lv = R[0]; again = play(lv, rec, R[1]); live()
+            while again: again = play(lv, rec); live()
+            geo(0); continue
         sel = menu(("PLAY", "THEME: " + TN, "CONTROLS", "QUIT"), max(0, sel))
         if sel in (-1, 3): break
         if sel == 1: set_theme((th + 1) % len(THEMES)); scene()
@@ -186,6 +213,7 @@ def main(rec=REC):  # rec, each level: wins, games played, win streak, best stre
             if k < 0: continue
             lv = k
             while play(lv, rec): pass
+            live()
             geo(0)
 hud, stat, status = keep(hud, 1, re=lambda *a: show_board([drawn[:], scene()][0]) or hud(*a)), keep(stat, 0, lambda a: a[0]), keep(status, 0, lambda a: (a + (3,))[2])  # the draws the killswitch logs (hud: the board first, as it shows now)
 item, clear_panel, controls = keep(item, 0, lambda a: a[0]), keep(clear_panel, 0, lambda a: a[0]), keep(controls)

@@ -278,7 +278,7 @@ def launch(e, paused=None):  # open game e in its own window; the home window hi
     p, d = _GAMES.get(e[1]), os.path.join(_HERE, "..", e[2])
     if p and p.poll() is None: p.stdin.write("open\n"); p.stdin.flush()
     else: p = _GAMES[e[1]] = subprocess.Popen([sys.executable, e[3]], cwd=d, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=dict(os.environ, CALC_GAMES_HOME="1"))
-    for line in p.stdout:  # wait till it's back at the home screen; pass on anything else it prints (Chess prints its save codes)
+    for line in p.stdout:  # wait till it's back at the home screen; pass on anything else it prints (a game may print messages)
         if line == "home\n": break
         sys.stdout.write(line); sys.stdout.flush()
     _root.deiconify(); _root.lift(); _root.focus_force(); _root.update(); _down.clear()
@@ -352,6 +352,13 @@ def ic_guard(x, y):  # Tower Guard: a stone tower with a red flag shooting at tw
     rect(x + 8, y + 11, 5, 6, INK); rect(x + 10, y, 1, 5, INK); rect(x + 11, y, 5, 3, hx("e63c3c"))  # door, flag
     for a, b in ((19, 12), (22, 15), (25, 18)): rect(x + a, y + b, 2, 2, hx("f0b428"))  # the shot
     rect(x + 26, y + 21, 5, 5, hx("e63c3c")); rect(x + 32, y + 22, 4, 4, hx("ff9a1e"))  # enemies
+def ic_nine(x, y):  # Nine Grid: a 3x3 grid of cells, one picked in orange, with a few pixel digits
+    rect(x + 4, y, 28, 28, hx("46508c")); K, D = hx("e6eaf8"), hx("283050")
+    for i in range(9): rect(x + 5 + i % 3 * 9, y + 1 + i // 3 * 9, 8, 8, hx("ffaa3c") if i == 4 else hx("a8d8ff") if i == 6 else K)  # the cells
+    rect(x + 9, y + 2, 1, 6, D); rect(x + 8, y + 3, 1, 1, D); rect(x + 8, y + 7, 3, 1, D)  # 1
+    rect(x + 25, y + 11, 4, 1, D); rect(x + 28, y + 12, 1, 2, D); rect(x + 27, y + 14, 1, 2, D); rect(x + 26, y + 16, 1, 1, D)  # 7
+    rect(x + 16, y + 11, 4, 1, D); rect(x + 16, y + 11, 1, 3, D); rect(x + 16, y + 13, 4, 1, D); rect(x + 19, y + 13, 1, 3, D); rect(x + 16, y + 16, 4, 1, D)  # 5
+    rect(x + 7, y + 20, 4, 1, D); rect(x + 7, y + 20, 1, 6, D); rect(x + 10, y + 20, 1, 6, D); rect(x + 7, y + 25, 4, 1, D)  # 0
 # ---- the apps: name, calculator module, PC folder and file, icon; app n opens with the key n (the 10th with 0) ----
 APPS = (("Block Pack", "pack", "block-pack", "pack_pc.py", ic_pack), ("Boom Valley", "boom", "boom-valley", "boom_pc.py", ic_boom),
         ("Brick Smash", "bricks", "brick-smash", "bricks_pc.py", ic_bricks), ("Calc Chat", "chat", "calc-chat", "chat_pc.py", ic_chat),
@@ -359,7 +366,7 @@ APPS = (("Block Pack", "pack", "block-pack", "pack_pc.py", ic_pack), ("Boom Vall
         ("Moon Drop", "lander", "moon-drop", "lander_pc.py", ic_lander), ("Number Slide", "slide", "number-slide", "slide_pc.py", ic_slide),
         ("Paddle Ball", "paddle", "paddle-ball", "paddle_pc.py", ic_paddle), ("Snake", "snake", "snake", "snake_pc.py", ic_snake),
         ("Block Fall", "fall", "block-fall", "fall_pc.py", ic_fall), ("Road Hop", "hop", "road-hop", "hop_pc.py", ic_hop),
-        ("Tower Guard", "guard", "tower-guard", "guard_pc.py", ic_guard))  # (new games go on the end, so the others keep their numbers)
+        ("Tower Guard", "guard", "tower-guard", "guard_pc.py", ic_guard), ("Nine Grid", "nine", "nine-grid", "nine_pc.py", ic_nine))  # (new games go on the end, so the others keep their numbers)
 SEL = [0]  # the app picked last
 VIEW = [0]  # the top row of apps on the screen (3 rows fit; with more apps, the grid scrolls)
 def cell(i): return i % COLS * CW, (i // COLS - VIEW[0]) * RH  # top left of app i's cell

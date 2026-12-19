@@ -1,6 +1,6 @@
 # BLOCK FALL - stack the falling blocks and clear rows (PC version, needs only Python + tkinter)
 # Run:  python3 fall_pc.py
-# A/D or the arrow keys: move   W or Up: turn   S or Down: drop faster   SPACE: drop
+# A/D or the arrow keys: move   W or Up: turn   S or Down: drop faster   SPACE: drop   C or SHIFT: hold
 # ESC or BACKSPACE: pause menu (themes, quit game), in the main menu: quit
 # Menus: W/S or arrows to move, ENTER to pick
 # X: killswitch: the screen goes black at once, until you press X again
@@ -18,7 +18,8 @@ pcplot.start("Block Fall",  # PC key -> calculator key code used by the game
               "a": 23, "A": 23, "Left": 23,               # move
               "d": 25, "D": 25, "Right": 25,
               "space": 95, "Return": 95, "KP_Enter": 95,  # drop (menus: pick)
+              "c": 31, "C": 31, "Shift_L": 31, "Shift_R": 31,  # hold
               "Escape": 64, "BackSpace": 64})             # pause / quit
 pcplot.run(os.path.join(_here, "fall.py"), "fall",  # the PC's own key names and help on the controls screen
-           KEYS=(("A D < >", "move"), ("W ^", "turn"), ("S v", "drop faster"), ("SPACE", "drop"), ("ESC", "pause / quit")),
-           TIPS=("Fill a row from side to side", "to clear it. 4 rows: big bonus."))
+           KEYS=(("A D < >", "move"), ("W ^", "turn"), ("S v SPACE", "faster / drop"), ("C SHIFT", "hold"), ("ESC", "pause / quit")),
+           TIPS=("Full rows clear. Clear again", "with the next piece: combo!"))

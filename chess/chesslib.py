@@ -100,16 +100,3 @@ def cpu(st, lvl):  # level 0-2: how far it looks ahead and how random it is
         if v > best or v == best and i < bi: best, bi = v, i
     M = [m for m in L if best > 90000 and not legal(make(st, m)) and check(make(st, m)[0], -s)]  # a mate seen: mate now, not later
     return (M + [L[bi]])[0]
-ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"  # the letters of a save code
-def enc(ml, mode):  # a game as a code: its mode (A-C: CPU level, D: 2 players), then each move as its place in the list of legal
-    st, s = start(), ABC[mode]  # moves (35 or more: a 9 for each 35, then the rest)
-    for m in ml: i = legal(st).index(m); s += "9" * (i // 35) + ABC[i % 35]; st = make(st, m)
-    return s
-def dec(s):  # a code back to (mode, moves), or None if it isn't a game
-    try:
-        s = str(s).upper(); st, ml, i, mode = start(), [], 0, ABC.index(s[0])
-        for c in s[1:]:
-            i += ABC.index(c)
-            if c != "9": ml.append(legal(st)[i]); st, i = make(st, ml[-1]), 0
-        return (mode, ml) if mode < 4 and not i else None
-    except (ValueError, IndexError): return None

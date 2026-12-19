@@ -10,6 +10,10 @@ The board is a 4×4 grid of numbered tiles. Each move slides every tile as far a
 
 - Each join adds the new tile's value to your score.
 
+### Undo
+
+Press `0` or `SHIFT` (`Z` or `U` on PC) to take back your last slide: the board and score go back to how they were. You get 3 undos a game, one step at a time (not two in a row), and the box under the score shows how many are left. When no moves are left, the menu offers **UNDO** first if you still have one.
+
 ## Menus
 
 The main menu shows your best score for the session and the score of your last game. Pick **THEME** to switch the colour theme: NIGHT, PAPER, WOOD, FOREST, OCEAN, CANDY, SUNSET, RETRO or MONO. The theme stays the same until you quit. **CONTROLS** shows the keys.
@@ -41,6 +45,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 |---|---|
 | `<` `>` `^` `v` | Slide the tiles |
 | `4` `6` `8` `2` | Slide the tiles (left, right, up, down) |
+| `0` or `SHIFT` | Undo the last slide (3 a game) |
 | `OK` or `EXE` | Choose in menus |
 | `DEL` | Pause menu (in the main menu: quit) |
 | `×` | Killswitch: the screen goes black at once and the game stops; press `×` again to carry on |
@@ -50,6 +55,7 @@ When the game ends, pick **PLAY AGAIN** or **MAIN MENU**.
 | Key | Action |
 |---|---|
 | Arrow keys or `W` `A` `S` `D` | Slide the tiles |
+| `Z` or `U` | Undo the last slide (3 a game) |
 | `Space` or `Enter` | Choose in menus |
 | `Esc` or `Backspace` | Pause menu (in the main menu: quit) |
 | `X` | Killswitch: the screen goes black at once and the game stops; press `X` again to carry on |

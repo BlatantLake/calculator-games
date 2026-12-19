@@ -2,6 +2,8 @@
 # A map: name, waves to win, gold and lives to start with, enemy health (%), scenery (% of the grass with rocks and trees),
 # its roads (each a list of corners x, y in cells, 32 x 15; -1, 32 and 15 are off the edge; a road that ends inside the map
 # ends at a keep), its lakes (x, y, width, height in cells; a road over water is a bridge)
+from casioplot import draw_string
+from gamekit import tw
 MAPS = (("MEADOW", 10, 650, 40, 85, 6, ((-1, 2, 26, 2, 26, 7, 5, 7, 5, 12, 32, 12),), ()),
     ("BROOK", 12, 650, 40, 90, 5, ((-1, 7, 5, 7, 5, 2, 12, 2, 12, 12, 19, 12, 19, 2, 26, 2, 26, 10, 32, 10),), ((15, 0, 2, 15),)),
     ("SPIRAL", 15, 650, 35, 105, 4, ((-1, 1, 29, 1, 29, 13, 2, 13, 2, 4, 25, 4, 25, 10, 7, 10, 7, 7, 19, 7),), ()),
@@ -45,6 +47,14 @@ FOES = (("BLOB", 4, 100, 3, 1, 6, 0, "e6323c", 0, ""), ("DART", 3, 190, 3, 1, 5,
     ("SPLITTER", 8, 85, 5, 2, 7, 0, "2ea04a", 2, "SPLITTERS SPLIT IN TWO"), ("TITAN", 120, 40, 150, 15, 10, 0, "1e1e1e", 4, "A TITAN IS COMING!"))
 # The waves: enemy, first wave, how many then, more each 4 waves, ticks between them, most; the titan comes every 10th wave and last
 PLAN = ((0, 1, 8, 6, 14, 30), (1, 3, 3, 4, 12, 25), (5, 5, 2, 3, 22, 16), (3, 6, 2, 3, 24, 16), (2, 8, 1, 2, 40, 10), (4, 9, 3, 3, 16, 18))
+def squeeze(x, y, s, c, w, z="small"):  # s at x, y in at most w pixels: if it's too wide, its letters go closer (up to 2 px each), then it's cut
+    n, q = tw(s, z), 0
+    if n <= w: return draw_string(x, y, s, c, z)
+    while q < 2 and n - q * len(s) > w: q += 1
+    for ch in s:
+        a = tw(ch, z) - q
+        if a > w: break
+        draw_string(x, y, ch, c, z); x, w = x + a, w - a
 def hx(h): return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))  # "rrggbb" -> (r, g, b)
 THEMES = ("2a5a3a 3c784c c2a878 2e6eb4 8a8a9a 1e4a2a b4464b", "b8d098 98b878 e8dcc0 88b8e0 9a9088 6a9a50 b4461e", "6e8040 8a9a50 c8a878 4a7aa0 8a8078 3e5a22 a04a28",  # the game's own colours
           "2e6a32 3e8442 b89c6c 2a6488 7c8478 1a4a1e c84646", "3a7a5a 4c9470 d8c89c 1e5a8c 7c94a0 245a3c e05a5a", "a8dcb0 8ccc98 fff0c8 9cd0f0 c8b4c0 5aa878 e0507a",  # grass, tuft,

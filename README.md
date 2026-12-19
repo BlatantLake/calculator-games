@@ -6,18 +6,19 @@ Games written in Python for the **Casio fx-CG100** graphing calculator. Most als
 
 | Game | Description |
 |---|---|
-| [Block Fall](block-fall/) | Falling blocks: move and turn the pieces as they fall and fill rows to clear them; it gets faster every 10 rows. |
-| [Block Pack](block-pack/) | A block placing puzzle: fit pieces on a 9×9 board and fill rows and columns to clear them. |
-| [Boom Valley](boom-valley/) | A turn-based artillery duel, against the CPU or with two players.|
-| [Brick Smash](brick-smash/) | Bounce a ball off your paddle to smash every brick, level after level, alone or two players taking turns. |
-| [Calc Chat](calc-chat/) | Not a game: a tiny offline chat helper that does maths, solves equations, converts units and plays small games. On the calculator it has its own screen, where maths is typed like on the calculator itself (roots, powers, fractions and logs with boxes to fill in); on PC it runs in its own window. |
-| [Chess](chess/) | Chess with all the rules, against the CPU (3 levels) or with two players. |
-| [Mine Finder](mine-finder/) | Find the mines: open every safe cell on a 9×9, 12×12 or 16×16 board. |
-| [Moon Drop](moon-drop/) | Land on the moon: turn the lander and fire its engine to touch down gently on a landing pad. |
-| [Number Slide](number-slide/) | A sliding number puzzle: join matching tiles on a 4×4 grid to reach 2048. |
-| [Paddle Ball](paddle-ball/) | The classic bat and ball game, first to 7, against the CPU (3 levels) or with two players. |
-| [Road Hop](road-hop/) | Hop across busy roads and ride logs over rivers, screen after screen, as the traffic speeds up. |
-| [Snake](snake/) | Steer the snake to the apples and grow, at 3 speeds on 4 board sizes, with walls or wrap-around edges. |
+| [Block Fall](block-fall/) | Falling blocks: move, turn and hold the pieces as they fall and fill rows to clear them, with combos; it gets faster every 10 rows. Three modes: CLASSIC, DIG (clear the rubble) and 40 ROWS. |
+| [Block Pack](block-pack/) | A block placing puzzle: fit pieces on a 9×9 board and fill rows and columns to clear them, with hints that find the best spot. |
+| [Boom Valley](boom-valley/) | A turn-based artillery duel, against the CPU or with two players, with normal, heavy and triple shots. |
+| [Brick Smash](brick-smash/) | Bounce a ball off your paddle to smash every brick, level after level, alone or two players taking turns; catch capsules for a wider paddle, a slower ball or an extra ball. |
+| [Calc Chat](calc-chat/) | Not a game: a tiny offline chat helper that does maths, solves equations, differentiates and integrates, converts units and plays small games. On the calculator it has its own screen, where maths is typed like on the calculator itself (roots, powers, fractions and logs with boxes to fill in); on PC it runs in its own window. |
+| [Chess](chess/) | Chess with all the rules, against the CPU (3 levels) or with two players, with hints. |
+| [Mine Finder](mine-finder/) | Find the mines: open every safe cell on a 9×9, 12×12 or 16×16 board, with 3 hints a game. |
+| [Moon Drop](moon-drop/) | Land on the moon: turn the lander and fire its engine to touch down gently on a landing pad, with a fuel gauge and speed readouts that turn red when you're too fast. |
+| [Nine Grid](nine-grid/) | A number-place logic puzzle: fill the 9×9 grid so every row, column and box holds 1 to 9, with notes, hints and 3 levels. |
+| [Number Slide](number-slide/) | A sliding number puzzle: join matching tiles on a 4×4 grid to reach 2048, with 3 undos a game. |
+| [Paddle Ball](paddle-ball/) | The classic bat and ball game, first to 3, 5, 7 or 11, against the CPU (3 levels) or with two players, with spin and a rally counter. |
+| [Road Hop](road-hop/) | Hop across busy roads and ride logs over rivers, screen after screen, as the traffic speeds up; grab coins and earn extra lives. |
+| [Snake](snake/) | Steer the snake to the apples and grow, at 3 speeds on 4 board sizes, with walls, wrap-around edges or rocks, and gold bonus apples. |
 | [Tower Guard](tower-guard/) | Tower defence on 12 full-screen maps: build 6 kinds of tower along the road, upgrade each one down two paths, and stop every wave of enemies getting through. |
 
 Each game's folder has its own README that covers its files, controls and how to play.

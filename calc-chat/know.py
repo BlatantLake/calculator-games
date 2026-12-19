@@ -83,7 +83,7 @@ KB = ('/atom/atoms/=An atom is the smallest bit of an element: a nucleus of prot
     '/volume/=Volume is the space inside a 3D shape. Cuboid: l x w x h. Cylinder: pi r^2 h. Sphere: 4/3 pi r^3.', '/angle/angles/=Angles are measured in degrees. Right angle 90, straight line 180, full turn 360. Angles in a triangle add to 180.',
     '/square root/square roots/=A square root of x is a number that times itself gives x: sqrt(49) = 7. Try: sqrt(2)', '/exponent/power/powers/indices/=A power means repeated multiplication: 2^3 = 2 x 2 x 2 = 8. Any number to the power 0 is 1.',
     '/logarithm/logarithms/log/=A logarithm undoes a power: log10(1000) = 3 because 10^3 = 1000. ln is the log with base e.',
-    '/derivative/differentiation/=A derivative is the rate of change (slope) of a function. The derivative of x^n is n x^(n-1).',
+    '/derivative/differentiation/=A derivative is the rate of change (slope) of a function. The derivative of x^n is n x^(n-1). Try: derivative of x^3, or integrate 3x^2.',
     '/integral/integration/=Integration is the reverse of differentiation; it finds areas under curves. The integral of x^n is x^(n+1)/(n+1) + C.',
     '/calculus/=Calculus is the maths of change: differentiation (rates of change) and integration (areas, totals). Newton and Leibniz invented it.',
     '/mean/average/=The mean (average) is the total divided by how many numbers there are. Try: average 3 5 10', "/median/=The median is the middle value when numbers are in order (the mean of the two middle ones if there's an even count).",

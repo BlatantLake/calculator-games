@@ -1,5 +1,5 @@
 # BOOM VALLEY (fx-CG100) 1 player or 2 (take turns). arrows: aim/power  4/6 8/2: x5  x: black screen
-# |< >|: drive  1: heavy shell  OK/EXE: fire  DEL: pause (in menu: quit)
+# |< >|: drive  1: weapon (normal, heavy, triple)  OK/EXE: fire  DEL: pause (in menu: quit)
 try: from casioplot import *
 except ImportError: print("boom.py is for the calculator. On a PC run boom_pc.py instead."); raise SystemExit
 try: import homekey as hub  # homekey.py: the home screen (home.py) shares its font measures and pauses this game when HOME is pressed
@@ -7,8 +7,8 @@ except ImportError: hub = None
 from math import sin, cos, sqrt, pi; from random import randint, random
 from gamekit import *  # gamekit.py: sleep, the font measures (FM, AW, TL), tw and rect, loaded once for every game and the home screen
 FM = dict(FM)  # this game's own copy, as it adds its keycap sizes
-KEYS = (("< > ^ v", "aim, power"), ("4 6 8 2", "steps of 5"), ("|< >|", "drive"), ("1", "heavy shell"), ("OK EXE", "fire"), ("DEL", "pause / quit"))  # keys, what they do
-TIPS = ("The wind pushes shells!",); PACE = 0.13  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel
+KEYS = (("< > ^ v", "aim, power"), ("4 6 8 2", "steps of 5"), ("|< >|", "drive"), ("1", "weapon"), ("OK EXE", "fire"), ("DEL", "pause / quit"))  # keys, what they do
+TIPS = ("Wind pushes shells. TRIPLE: 3 shots.",);  PACE = 0.13  # waits inside play and key loops were tuned when sleep() ran 0.13x real time: keep that feel
 HELD = 0.0085  # a key read takes ~8.75 ms with no key down but ~0 with one: pad held reads (rd) to match
 # ===================== game (same as PC) =====================
 from gameui import *; use(globals())  # gameui.py: the themes, menus, controls screen, info boxes, key waits and killswitch every game shares
@@ -24,7 +24,9 @@ def set_theme(n):
     TN, (BG, PANEL, TEXT, DIM, ACCENT, BAD, grass, dirt, DIRT2) = t[0], c; SOIL = (grass,) * 3 + (dirt,) * 6; SEL = (20, 20, 20) if sum(ACCENT) > 450 else (255, 255, 255)  # SOIL: ground colour by depth; SEL: text on a picked item
 set_theme(0)
 ground, tx, ty, sun, score = [0] * W, [0, 0], [0, 0], [352, 0], [0] * 4  # score: won, lost, P1, P2; sun: x, hidden
-hp, aim, pw, heavy, wind, two, trail = [100, 100], [45, 135], [60, 60], [3, 3], [0], [0], []  # trail: shell path
+hp, aim, pw, am, wind, two, trail = [100, 100], [45, 135], [60, 60], [[3, 2], [3, 2]], [0], [0], []  # am: each tank's heavy and triple shots left; trail: shell path
+WPN = ("SHELL", "HEAVY", "TRIPLE")  # the weapons: blast radius, damage radius, damage in BLAST
+BLAST = ((15, 25, 45), (24, 34, 55), (11, 19, 24))
 STEP = {23: (1, 0), 25: (-1, 0), 14: (0, 1), 34: (0, -1), 13: (0, 0), 15: (0, 0),
         71: (5, 0), 73: (-5, 0), 62: (0, 5), 82: (0, -5)}  # aim/power keys, all auto-repeat
 def disc(cx, cy, r, c):  # (pixels: the explosion has no pause between rings, so it keeps its speed)
@@ -97,6 +99,19 @@ def shoot(t, ang, p, show):  # fly a shell: where it stops, and what it hit (g, 
         if y >= gr[int(x)]: return x, y, 'g'
         if show and y >= TOP: set_pixel(int(x), int(y), c); add((int(x), int(y))); n % 8 or show_screen()
     return x, y, 'o'
+def boom(x, y, B, dealt):  # a shell bursts at x, y: the blast, the crater, and the damage to each tank (added to dealt)
+    (r, R, k), cx, cy = B, int(x), int(y)
+    for rr, c in ((r // 3, YELLOW), (2 * r // 3, ORANGE), (r, RED), (r, YELLOW)):
+        disc(cx, cy, rr, c); show_screen()
+    for i in range(max(0, cx - r), min(W, cx + r + 1)):  # dig, and paint the blast and crater out
+        e, g = sqrt(r * r - (i - cx) ** 2), ground[i]
+        ground[i] = n = int(min(H - 1, g + max(0, cy + e - max(g, cy - e)))); a, b = max(TOP, cy - int(e)), cy + int(e) + 1
+        col(i, min(a, g) if n > g else a, min(H, max(b, n + 9) if n > g else b))
+    for t in (0, 1):  # blast damage, and fall damage as the tank settles
+        o, e = ty[t], sqrt((tx[t] - x) ** 2 + (ty[t] - 4 - y) ** 2)
+        if foot(tx[t]) != o: wipe(t)  # it falls
+        ty[t] = foot(tx[t]); v = max(0, ty[t] - o - 8) // 2 + (e < R and int(k * (1 - e / R)) + 5); dealt[t] += v; hp[t] -= v
+    draw(0)
 def hud(a, b, la, lb):  # valley window, title and two numbers in boxes; callers fill menu rows 0-3
     draw(1, 8, 180, BOT)
     frame("BOOM VALLEY", a, b, la, lb)  # (gameui.py: BG round the window, its corners, the title and the two stats)
@@ -111,30 +126,37 @@ def pause():  # returns True to leave the game
     return sel == 2
 def wins():  # menu screen with the win counts of the last mode played
     m = 2 * two[0]; hud(score[m], score[m + 1], ("WON", "P1 WINS")[two[0]], ("LOST", "P2 WINS")[two[0]])
-def play(skill, turn):  # skill: CPU spread; turn: who goes first; returns True to play again
+def play(skill, turn, R=None):  # skill: CPU spread; turn: who goes first; returns True to play again (R: carry on one left with HOME)
     make_terrain(1)
-    for t in (0, 1): heavy[t], pw[t] = 3, 60
-    wind[0], shots = randint(-10, 10), 0; full()
+    for t in (0, 1): am[t][:], pw[t] = [3, 2], 60
+    wind[0], shots, px, wp, fuel, mine = randint(-10, 10), 0, None, 0, 20, None
+    if R: skill, turn, shots, mine, ground[:], tx[:], ty[:], hp[:], aim[:], pw[:], am[:], wind[:], sun[:] = R
+    live(lambda: (skill, turn, shots, px is not None and (px, wp, fuel), ground[:], tx[:], ty[:], hp[:], aim[:], pw[:], [a[:] for a in am], wind[:], sun[:]))
+    full()
     while hp[0] > 0 and hp[1] > 0:
         if two[0]: bar("PLAYER %d - YOUR TURN" % (turn + 1), COL[turn], 1)
         if two[0] or turn == 0:
-            t, px, big, held, last, fuel, k = turn, tx[0], False, 0, getkey(), 20, 0
+            t, px, wp, held, fuel, k = turn, tx[0], 0, 0, 20, 0
+            if mine: (px, wp, fuel), mine = mine, None  # (the turn as it was left)
+            last = getkey()
             while k not in OK:  # k = 0 at first: nothing to change, just draw
                 if k in BACK:
                     if pause(): return False
                     last = getkey()  # the key that picked RESUME: wait for a new press
                 for i in (0, 1): aim_line(t, i, None)
                 a, p = STEP.get(k, (0, 0)); aim[t], pw[t] = max(0, min(180, aim[t] + a)), max(1, min(100, pw[t] + p))
-                if k == 81 and heavy[t] > 0: big = not big
+                for j in (1, 2, 3) if k == 81 else ():  # the next weapon with shots left
+                    if not (wp + j) % 3 or am[t][(wp + j) % 3 - 1]: wp = (wp + j) % 3; break
                 if k in (13, 15) and fuel > 0 and move(t, k - 14): fuel -= 1
                 draw(0); aim_line(t, 1, COL[t])
                 s, k = "P%d  " % (t + 1) * two[0] + "ANG %d  POW %d  MOVE %d  " % (aim[t], pw[t], fuel), 0
-                bar(s + ("HEAVY!" if big else "heavy x%d" % heavy[t]), COL[t])
+                bar(s + (WPN[wp] + "!" if wp else "1: %dH %dT" % tuple(am[t])), COL[t])
                 while not (k and (held == 0 or held > 10 and k in STEP)):  # new press, or held
                     sleep(0.03 * PACE); k = rd()
                     held, last = held + 1 if k == last else 0, k
             shots = max(0, shots - (tx[0] != px))
         else:
+            px = None
             if random() < 0.5:
                 bar("CPU moving...", RED)
                 for d in [1 if random() < 0.5 else -1] * randint(6, 20):
@@ -149,45 +171,45 @@ def play(skill, turn):  # skill: CPU spread; turn: who goes first; returns True 
                 if h == 't' and abs(x - tx[0]) < 8: break
                 lo, hi = (lo, best) if x < tx[0] else (best, hi)
             p = best + (random() * 2 - 1) * (skill * 0.7 ** shots) + (random() - 0.5) * 2; aim_line(1, 0, None)
-            aim[1], pw[1], big = ang, max(1, min(100, p)), heavy[1] > 0 and random() < 0.3
+            wp = 1 if am[1][0] and random() < 0.3 else 2 if am[1][1] and random() < 0.3 else 0
+            aim[1], pw[1] = ang, max(1, min(100, p))
             draw(0); aim_line(1, 1, RED)
-            bar("CPU fires!", RED, 0.7)
+            bar("CPU fires" + (" a " + WPN[wp] if wp else "") + "!", RED, 0.7)
         aim_line(turn, 1, None); draw(0); rect(0, 13, W, TOP - 15, BG); sunny()  # guide and message out
-        trail.clear(); x, y, h = shoot(turn, aim[turn], pw[turn], True)
-        dealt, heavy[turn] = [0, 0], heavy[turn] - big
-        d = int(x - tx[1 - turn]) * (1 - 2 * turn)  # how far past (+) or short of (-) the other tank
-        if h != 'o':
-            (r, R, k), cx, cy = ((24, 34, 55) if big else (15, 25, 45)), int(x), int(y)
-            for rr, c in ((r // 3, YELLOW), (2 * r // 3, ORANGE), (r, RED), (r, YELLOW)):
-                disc(cx, cy, rr, c); show_screen()
-            for i in range(max(0, cx - r), min(W, cx + r + 1)):  # dig, and paint the blast and crater out
-                e, g = sqrt(r * r - (i - cx) ** 2), ground[i]
-                ground[i] = n = int(min(H - 1, g + max(0, cy + e - max(g, cy - e)))); a, b = max(TOP, cy - int(e)), cy + int(e) + 1
-                col(i, min(a, g) if n > g else a, min(H, max(b, n + 9) if n > g else b))
-            for t in (0, 1):  # blast damage, and fall damage as the tank settles
-                o, e = ty[t], sqrt((tx[t] - x) ** 2 + (ty[t] - 4 - y) ** 2)
-                if foot(tx[t]) != o: wipe(t)  # it falls
-                ty[t] = foot(tx[t])
-                dealt[t] = max(0, ty[t] - o - 8) // 2 + (e < R and int(k * (1 - e / R)) + 5); hp[t] -= dealt[t]
+        trail.clear(); dealt, Q = [0, 0], (-6, 0, 6) if wp == 2 else (0,)
+        if wp: am[turn][wp - 1] -= 1
+        for q in Q:  # (TRIPLE: three shells, a little weaker and stronger than set)
+            x, y, h = shoot(turn, aim[turn], max(1, min(100, pw[turn] + q)), True)
+            if h != 'o': boom(x, y, BLAST[wp], dealt)
+            if q == 0: X, Y, Hh = x, y, h
+        x, h = X, Hh; d = int(x - tx[1 - turn]) * (1 - 2 * turn)  # how far past (+) or short of (-) the other tank
         sleep(0.4); w = wind[0]
         if randint(0, 2) == 0: wind[0] = randint(-10, 10)
         for i, j in trail: set_pixel(i, j, gcol(i, j))
         sunny(); draw(0); top((dealt[0] > 0) + 2 * (dealt[1] > 0) + 4 * (wind[0] != w))
-        bar("".join(("You -%d  ", "CPU -%d  ", "P1 -%d  ", "P2 -%d  ")[o + 2 * two[0]] % dealt[o] for o in (0, 1) if dealt[o])
+        s, c = ("".join(("You -%d  ", "CPU -%d  ", "P1 -%d  ", "P2 -%d  ")[o + 2 * two[0]] % dealt[o] for o in (0, 1) if dealt[o])
             + ("" if dealt[1 - turn] else "CPU missed!" if turn > two[0] else "Off screen!" if h == 'o'
-               else ("Short by %d" if d < 0 else "Long by %d") % abs(d)), COL[turn], 1.5)
-        shots, turn = shots + turn * (1 + (dealt[0] > 0)), 1 - turn
+               else ("Short by %d" if d < 0 else "Long by %d") % abs(d))), COL[turn]
+        shots, turn, px = shots + turn * (1 + (dealt[0] > 0)), 1 - turn, None
+        bar(s, c, 1.5)  # (the turn has passed already: HOME during this message keeps that)
     w = (hp[0] > 0) + 2 * (hp[1] > 0)  # 1: left tank won, 2: right tank won, 0: draw
     if w: score[2 * two[0] + w - 1] += 1
     wins(); status((("DRAW!", "YOU WIN!", "YOU LOSE"), ("DRAW!", "P1 WINS!", "P2 WINS!"))[two[0]][w], ACCENT, 0)
     status("Health: %s %d, %s %d" % (("you", "P1")[two[0]], max(0, hp[0]), ("CPU", "P2")[two[0]], max(0, hp[1])), TEXT, 1)
     return menu(("PLAY AGAIN", "MAIN MENU"), 0) == 0
+LAST = [1, 0]  # the CPU level and who went first, in the game being played
 SAVE = ("score", "th")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
 def main():
     use(globals())  # (opened again from the home screen: the shared code works for this game again)
     sel, lvl, first = 0, 1, 0; make_terrain(0)
     while True:
         wins()
+        R = kept()
+        if R:  # left with HOME: straight back into it
+            lvl, first = LAST
+            n = 0 if play(0, 0, R) else -1; live(); first ^= two[0]
+            while n >= 0: LAST[:] = [lvl, first]; n, first = 0 if play((40, 20, 8)[lvl], first * two[0]) else -1, first ^ two[0]; live()
+            make_terrain(0); continue
         sel = menu(("PLAY", "THEME: " + TN, "CONTROLS", "QUIT"), max(0, sel))
         if sel in (-1, 3): break
         if sel == 1: set_theme((th + 1) % len(THEMES))
@@ -202,7 +224,7 @@ def main():
                 n, lvl = (0, k) if k >= 0 else (-1, lvl)
             if n >= 0: two[0] = n
             while n >= 0:  # in 2 player games, the players take turns going first
-                n, first = 0 if play((40, 20, 8)[lvl], first * two[0]) else -1, first ^ two[0]
+                LAST[:] = [lvl, first]; n, first = 0 if play((40, 20, 8)[lvl], first * two[0]) else -1, first ^ two[0]; live()
             make_terrain(0)
 hud, status, item = keep(hud, 1), keep(status, 0, lambda a: a[2]), keep(item, 0, lambda a: a[0])  # the draws the killswitch logs
 controls, bar, aim_line = keep(controls), keep(bar, re=lambda s, c, w=0: bar(s, c)), keep(aim_line, 0, lambda a: a[:2], lambda t, i, c: c and aim_line(t, i, c)); full = keep(lambda: draw(2), 1)

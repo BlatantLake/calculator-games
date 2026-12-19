@@ -12,6 +12,8 @@ An opened cell shows a number: how many mines are in the 8 cells around it. A bl
 - Opening a number whose mines are all flagged opens the rest of the cells around it. If one of your flags is wrong, this can set off a mine!
 - The cursor wraps around: move off one edge and it comes back on at the other.
 
+**Hints:** press `0` or `SHIFT` (`Z` on PC) and the cursor jumps to a cell that's safe to open. If the open numbers prove a cell is safe, it picks that one ("Safe: the numbers show it"); if they can't, it picks a safe cell anyway ("Lucky hint"). You get 3 hints a game; open the first cell before asking.
+
 When you hit a mine, every mine is shown, the one you hit in red. Flags on cells with no mine under them are shown in a different colour.
 
 ### Levels
@@ -51,6 +53,7 @@ When the game ends, pick **PLAY AGAIN** (same level) or **MAIN MENU**.
 | `4` `6` `8` `2` | Move the cursor (left, right, up, down, hold to keep moving) |
 | `OK` or `EXE` | Open the cell, choose in menus |
 | `\|<` `>\|` or `5` | Put a flag on the cell, or take it off |
+| `0` or `SHIFT` | Hint: the cursor jumps to a safe cell (3 a game) |
 | `DEL` | Pause menu (in the main menu: quit) |
 | `×` | Killswitch: the screen goes black at once and the game stops; press `×` again to carry on |
 
@@ -61,6 +64,7 @@ When the game ends, pick **PLAY AGAIN** (same level) or **MAIN MENU**.
 | Arrow keys or `W` `A` `S` `D` | Move the cursor (hold to keep moving) |
 | `Space` or `Enter` | Open the cell, choose in menus |
 | `F`, `Q`, `E` or `Tab` | Put a flag on the cell, or take it off |
+| `Z` | Hint: the cursor jumps to a safe cell (3 a game) |
 | `Esc` or `Backspace` | Pause menu (in the main menu: quit) |
 | `X` | Killswitch: the screen goes black at once and the game stops; press `X` again to carry on |
 

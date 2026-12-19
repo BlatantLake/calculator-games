@@ -112,15 +112,20 @@ def hud(a, b, la, lb):  # moon window, title and two numbers in boxes; callers f
     clear_screen(); scene(8, 180, 10, BOT); g = min(ground[88:101]); put(sprite(94, max(24, g - 40), 7, 1))
     frame("MOON DROP", a, b, la, lb)  # (gameui.py: BG round the window, its corners, the title and the two stats)
 def widget(i, v, wid):  # top left: speed sideways, top right: speed up/down (the arrow first, so mostly just the last digit changes)
-    s = "%s %s %.1f" % ("XY"[i], ("<>", "^v")[i][v > 0] if abs(v) >= 0.005 else "-", min(99.9, abs(v) * U))
-    if not wid[i] or wid[i][0] != s:  # paint the box once, then only over the characters that changed
+    s, c = "%s %s %.1f" % ("XY"[i], ("<>", "^v")[i][v > 0] if abs(v) >= 0.005 else "-", min(99.9, abs(v) * U)), BAD if (v > SV if i else abs(v) > SH) else TEXT  # red: too fast to land
+    if not wid[i] or wid[i][0] != s or wid[i][2] != c:  # paint the box once, then only over the characters that changed (all of them in a new colour)
         if "B" not in FM: FM["B"] = tw("X > 88.8", "small") + 8  # box just wide enough for the widest reading
         b, f, o, p = FM["B"], FM["small"], wid[i] and wid[i][0], 0; x, y = 6 + i * (W - b - 8), 2 + (12 - f[2]) // 2 - f[1]
         if o:
-            while p < min(len(s), len(o)) and s[p] == o[p]: p += 1
+            while wid[i][2] == c and p < min(len(s), len(o)) and s[p] == o[p]: p += 1
             a = x + tw(s[:p], "small") - (p == 0); rect(a, y + f[1] - 1, x + wid[i][1] + 1 - a, f[2] + 2, PANEL, 1)  # (pixels: a few, and the pace stays even)
         else: rbox(x - 4, 2, b, 12, PANEL)
-        draw_string(x + tw(s[:p], "small"), y, s[p:], TEXT, "small"); wid[i] = (s, tw(s, "small"))
+        draw_string(x + tw(s[:p], "small"), y, s[p:], c, "small"); wid[i] = (s, tw(s, "small"), c)
+def gauge(wid):  # the fuel left, as a bar at the top in the middle (only the part that changed; wid[2]: its length drawn, -1: none yet)
+    w, x = int(fuel[0]) * 60 // 1000, W // 2 - 30
+    if wid[2] < 0: rbox(x - 4, 2, 68, 12, PANEL); rect(x, 6, 60, 4, mix(PANEL, DIM, 0.4)); wid[2] = 0
+    if w != wid[2]: rect(x + min(w, wid[2]), 6, abs(w - wid[2]), 4, BAD if fuel[0] < 150 else ACCENT if w > wid[2] else mix(PANEL, DIM, 0.4), 1); wid[2] = w
+    if w and fuel[0] < 150 and w != wid[3]: rect(x, 6, w, 4, BAD, 1); wid[3] = w  # low: the bar goes red
 def shift(z, cx, cy, old, wid, sp=set_pixel):  # change the view, repainting only what moves: sky and rock stay put
     og, st = ground[:], list(stars) + list(old); view(z, cx, cy)
     if TL and sum([abs(og[x] - ground[x]) for x in range(W)]) > 6000: return redraw(wid)  # most of it moved: quicker to paint it all
@@ -141,10 +146,12 @@ def shift(z, cx, cy, old, wid, sp=set_pixel):  # change the view, repainting onl
         if 0 <= p[0] < W: sp(p[0], p[1], gc(p[0], p[1]))
     for p in stars: sp(p[0], p[1], STAR)
     labels()
-def redraw(wid): clear_screen(); scene(0, W, 0, H); labels(); wid[0] = wid[1] = 0
-def fly(lv):  # one landing; returns points (0: crashed, -1: quit to the menu) and what happened
-    make_terrain(); wid = [0, 0]; again = keep(lambda: (redraw(wid), put(old), widget(0, vx, wid), widget(1, vy, wid)), 1)  # again: the screen as it is now; x, y: world position; ang: degrees, + leans right
-    x, y, vx, vy, g, old, f, sp, ang, ob, of = W / 2 + randint(-120, 120), CEIL + 4.0, (random() - 0.5) * 0.5, 0.0, G0 * (1 + 0.1 * lv), {}, 0, set_pixel, 0.0, 0, {}; again()  # ob, of: the body and flame on screen
+def redraw(wid): clear_screen(); scene(0, W, 0, H); labels(); wid[0] = wid[1] = 0; wid[2] = wid[3] = -1
+def fly(lv, R=None):  # one landing (R: carry on one left with HOME); returns points (0: crashed, -1: quit to the menu) and what happened
+    make_terrain(); wid = [0, 0, -1, -1]; again = keep(lambda: (redraw(wid), put(old), widget(0, vx, wid), widget(1, vy, wid), gauge(wid)), 1)  # again: the screen as it is now; x, y: world position; ang: degrees, + leans right
+    x, y, vx, vy, g, old, f, sp, ang, ob, of = W / 2 + randint(-120, 120), CEIL + 4.0, (random() - 0.5) * 0.5, 0.0, G0 * (1 + 0.1 * lv), {}, 0, set_pixel, 0.0, 0, {}  # ob, of: the body and flame on screen
+    if R: x, y, vx, vy, ang, wg[:], wpad[:], z = R; view(z, x, wg[int(x)])
+    live(lambda: (score[0], fuel[0], lv, (x, y, vx, vy, ang, wg[:], wpad[:], Z))); again()
     while True:
         k = rd()
         if k in BACK:
@@ -161,7 +168,7 @@ def fly(lv):  # one landing; returns points (0: crashed, -1: quit to the menu) a
         if Z == 3: ox, oy = tgt(3, x, gy)  # where the view would go (it can't move past the world's ends)
         if cut or Z == 1 and gy - y < 30 or Z == 3 and (gy - y > 40 or abs(ox - OX) > 1 and not 40 < (x - OX) * 3 < W - 40
                                                       or abs(oy - OY) > 1 and not 12 < (y - OY) * 3 < H - 12):
-            shift(3 if gy - y < 40 else 1, x, gy, old, wid); old, ob, of, wid[0], wid[1] = {}, 0, {}, 0, 0; widget(0, vx, wid); widget(1, vy, wid)
+            shift(3 if gy - y < 40 else 1, x, gy, old, wid); old, ob, of, wid[0], wid[1] = {}, 0, {}, 0, 0; widget(0, vx, wid); widget(1, vy, wid); gauge(wid)
         ix, iy, r = int((x - OX) * Z + 0.5), int((y - OY) * Z + 0.5), int(ang / 15 + 6.5)
         down = [1 for i, j in LOW[Z][r] if iy + j >= ground[min(W - 1, max(0, ix + i))]]; b, fd = body(ix, iy, r, on and not down)  # touching the ground: no flame
         if b is ob:  # the body hasn't moved (often, close to the ground): only the flame changes
@@ -179,6 +186,7 @@ def fly(lv):  # one landing; returns points (0: crashed, -1: quit to the menu) a
             old = new
         ob, of, f = b, fd, f + 1
         if f % 2 or down: widget(f // 2 % 2, (vx, vy)[f // 2 % 2], wid)  # one widget every other frame: drawing is slow
+        elif on: gauge(wid)  # (the fuel only drops while the engine fires)
         if down:
             widget(0, vx, wid); widget(1, vy, wid); e = FOOT[Z]; p = pad[ix - e]
             if p and r == 6 and min(pad[ix - e:ix + e + 1]) == p == max(pad[ix - e:ix + e + 1]) and vy <= SV and abs(vx) <= SH:
@@ -196,13 +204,14 @@ def pause():  # returns True to leave the game
         sel = menu(("RESUME", "THEME: " + TN, "MAIN MENU"), sel)
         if sel != 1: return sel == 2
         set_theme((th + 1) % len(THEMES))
-def play():  # one game: land again and again until you crash; True to play again
-    score[0], fuel[0], lv = 0, 1000, 0
+def play(R=None):  # one game: land again and again until you crash; True to play again
+    score[0], fuel[0], lv, F = R or (0, 1000, 0, None)
     while True:
-        pts, why = fly(lv)
+        pts, why = fly(lv, F); F = None; live()
         if pts < 0: return False
         if not pts: break
         score[0] += pts; lv += 1; fuel[0] = min(1000, fuel[0] + 300)
+        live(lambda: (score[0], fuel[0], lv, None))  # (between landings)
         def note():  # the landing message in a box in the middle
             m, f = FM["medium"], FM["small"]; h = 66 - m[2] - 2 * f[2]; g, t = h // 4, (H - 66) // 2; y = t + (h - 2 * g) // 2 - g; rbox(W // 2 - 90, t, 180, 66, PANEL)
             for i in range(3):  # the three lines' ink evenly spaced in the box
@@ -211,18 +220,24 @@ def play():  # one game: land again and again until you crash; True to play agai
         keep(note)(); show_screen(); press(OK + BACK)
     score[1], score[2] = max(score[1], score[0]), score[0]; hud(score[0], score[1], "SCORE", "BEST"); status("CRASHED!", ACCENT, 0); status(why, TEXT, 1)
     return menu(("PLAY AGAIN", "MAIN MENU"), 0) == 0
-SAVE = ("score", "th")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
+SAVE = (("score", 1), "th")  # what the home screen's save code keeps (homesave.py brings it back after leaving the Python app)
 def main():
     use(globals())  # (opened again from the home screen: the shared code works for this game again)
     sel = 0; make_terrain()
     while True:
         hud(score[1], score[2], "BEST", "LAST")
+        R = kept()
+        if R:  # left with HOME: straight back into it
+            again = play(R); live()
+            while again: again = play(); live()
+            make_terrain(); continue
         sel = menu(("PLAY", "THEME: " + TN, "CONTROLS", "QUIT"), max(0, sel))
         if sel in (-1, 3): break
         if sel == 1: set_theme((th + 1) % len(THEMES))
         elif sel == 2: controls()
         else:
             while play(): pass
+            live()
             make_terrain()
 hud, status, item, controls = keep(hud, 1), keep(status, 0, lambda a: a[2]), keep(item, 0, lambda a: a[0]), keep(controls)  # the draws the killswitch logs
 if not (hub and hub.go): main()  # (opened from the home screen, it calls main() itself)
